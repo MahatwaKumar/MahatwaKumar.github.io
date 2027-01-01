@@ -1,0 +1,304 @@
+---
+// Home page: real text and links over one continuous 3D world (src/lib/world).
+// Without 3D (reduced motion, no graphics hardware, no JavaScript) the same sections show as a plain page.
+import { Image, getImage } from 'astro:assets';
+import type { CollectionEntry } from 'astro:content';
+import Icon from './Icon.astro';
+import { site, githubUrl } from '../lib/site';
+import lid from '../assets/home/panel-lid.webp';
+import hbm from '../assets/home/panel-hbm.webp';
+import battery from '../assets/home/panel-battery.webp';
+import arm from '../assets/home/panel-arm.webp';
+import exosuit from '../assets/home/panel-exosuit.webp';
+import stack from '../assets/home/stack.webp';
+
+interface Props { projects: CollectionEntry<'projects'>[]; stats: { value: number; unit: string; label: string }[] }
+const { projects, stats } = Astro.props;
+const scenes: Record<string, { kind: string; image: ImageMetadata; model?: string }> = {
+  'microchannel-package-lid': { kind: 'lid', image: lid },
+  'hbm-memory-temperatures': { kind: 'hbm', image: hbm },
+  'ev-battery-cold-plate': { kind: 'battery', image: battery },
+  'iris-claw': { kind: 'model', image: arm, model: '/models/iris-claw.glb' },
+  'gesture-exosuit': { kind: 'model', image: exosuit, model: '/models/gesture-exosuit.glb' },
+};
+const shown = projects.filter((p) => scenes[p.data.slug]);
+const panels = await Promise.all(shown.map(async (p) => { const s = scenes[p.data.slug]; return { kind: s.kind, model: s.model, image: (await getImage({ src: s.image, width: 1024, format: 'webp' })).src, open: `p-${p.data.slug}` }; }));
+const name = (p: CollectionEntry<'projects'>) => p.data.shortTitle ?? p.data.title;
+const rail = [
+  { id: 'start', label: 'Start' }, { id: 'about', label: 'What I do' },
+  ...shown.map((p, i) => ({ id: i ? `s-${p.data.slug}` : 'projects', label: name(p) })),
+  { id: 'skills', label: 'Skills' }, { id: 'contact', label: 'Contact' },
+];
+---
+<div class="world" id="world" data-panels={JSON.stringify(panels)}>
+  <div class="under" aria-hidden="true"><div class="view"><canvas></canvas><div class="shade"></div></div></div>
+
+  <section class="ch first">
+    <span class="mark" id="start"></span>
+    <div class="pin"><div class="copy">
+      <h1 data-pagefind-meta="title:Mahatwa Kumar · Home">I'm <span class="me">Mahatwa Kumar</span>, a mechanical engineering student at UCLA who designs and simulates liquid cooling for processors, memory and EV batteries.</h1>
+      <p class="aim">Class of 2028, looking for internships in thermal engineering and electronics cooling.</p>
+      <div class="acts">
+        <a class="btn btn-primary" href="#projects">View projects</a>
+        <a class="btn" href="#play">Try the cooling game</a>
+        <span class="links"><a href="/resume.pdf">Resume</a> <a href="#contact">Contact</a></span>
+      </div>
+      <Image class="flat top" src={stack} alt="" widths={[520, 1040]} sizes="(min-width: 760px) 728px, 92vw" loading="lazy" />
+      <p class="tiny">The 3D scene is an illustration of a cooled chip package, not to scale.</p>
+    </div></div>
+  </section>
+
+  <section class="ch" aria-labelledby="do-h">
+    <span class="mark" id="about"></span>
+    <div class="pin"><div class="copy">
+      <h2 id="do-h">What I do</h2>
+      <p>I get heat out of things that make a lot of it in a small space.</p>
+      <dl class="nums">{stats.map((s) => <div><dt>{s.label}</dt><dd>{s.value}<small>{s.unit}</small></dd></div>)}</dl>
+      <div class="acts"><button type="button" class="btn" data-open="about-detail" aria-haspopup="dialog">More about my work</button></div>
+    </div></div>
+  </section>
+
+  {shown.map((p, i) => (
+    <section class="ch" aria-labelledby={`h-${p.data.slug}`}>
+      <span class="mark" id={i ? `s-${p.data.slug}` : 'projects'}></span>
+      <div class="pin"><div class="copy">
+        <p class="count">Project {i + 1} of {shown.length}</p>
+        <h2 id={`h-${p.data.slug}`}>{name(p)}</h2>
+        <Image class="flat" src={scenes[p.data.slug].image} alt="" widths={[480, 1024]} sizes="(min-width: 700px) 560px, 92vw" loading="lazy" />
+        <p data-pagefind-ignore>{p.data.cardSummary}</p>
+        <dl class="nums" data-pagefind-ignore>
+          {p.data.keyResults.slice(0, 2).map((k) => <div><dt>{k.label}{k.qualifier && <em>{k.qualifier}</em>}</dt><dd>{k.value}{k.unit && <small>{k.unit}</small>}</dd></div>)}
+        </dl>
+        <div class="acts">
+          <a class="btn btn-primary" href={`/projects/${p.data.slug}/`}>Read the full project</a>
+          <button type="button" class="btn" data-open={`p-${p.data.slug}`} aria-haspopup="dialog">Quick look</button>
+        </div>
+      </div></div>
+    </section>
+  ))}
+
+  <section class="ch" aria-labelledby="skills-h">
+    <span class="mark" id="skills"></span><span class="mark" id="next"></span>
+    <div class="pin"><div class="copy">
+      <h2 id="skills-h">Skills</h2>
+      <p>Heat transfer and fluid flow in OpenFOAM and Ansys Fluent, and mechanical design in SolidWorks and Fusion 360.</p>
+      <div class="acts"><button type="button" class="btn" data-open="skills-detail" aria-haspopup="dialog">See all skills</button></div>
+      <h2 class="second">What I'm after</h2>
+      <p>Internships and research roles in thermal engineering, electronics cooling or battery thermal management.</p>
+      <div class="acts"><button type="button" class="btn" data-open="next-detail" aria-haspopup="dialog">What interests me</button></div>
+    </div></div>
+  </section>
+
+  <section class="ch" aria-labelledby="contact-h">
+    <span class="mark" id="contact"></span>
+    <div class="pin"><div class="copy">
+      <h2 id="contact-h">Contact</h2>
+      <p>Email is the fastest way to reach me.</p>
+      <div class="email">
+        <a href={`mailto:${site.email}`}>{site.email}</a>
+        <button type="button" class="icon-btn" data-copy={site.email} aria-label="Copy email address"><Icon name="copy" /></button>
+      </div>
+      <div class="acts">
+        <a class="btn btn-primary" href={`mailto:${site.email}`}><Icon name="mail" /> Email me</a>
+        <a class="btn" href={site.linkedin} rel="noopener"><Icon name="linkedin" /> LinkedIn</a>
+        {githubUrl && <a class="btn" href={githubUrl} rel="noopener"><Icon name="github" /> GitHub</a>}
+      </div>
+    </div></div>
+  </section>
+
+  <nav class="rail" aria-label="Sections on this page">
+    <ul>{rail.map((s) => <li><a href={`#${s.id}`}><span>{s.label}</span></a></li>)}</ul>
+  </nav>
+</div>
+
+<script>
+  function init() {
+    const root = document.getElementById('world');
+    if (!root || root.dataset.on) return;
+    root.dataset.on = '1';
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const canvas = root.querySelector('canvas')!, view = root.querySelector<HTMLElement>('.view')!;
+    const sections = [...root.querySelectorAll<HTMLElement>('.ch')], copies = sections.map((s) => s.querySelector<HTMLElement>('.copy')!), links = [...root.querySelectorAll<HTMLAnchorElement>('.rail a')];
+    const panels = JSON.parse(root.dataset.panels!);
+    const off = new AbortController(), on = { signal: off.signal, passive: true };
+    const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    let world: Awaited<ReturnType<typeof import('../lib/world/world').createWorld>> | undefined;
+    let mids: number[] = [], raf = 0, last = 0, seen = true, current = -1;
+
+    // Scroll position as a section number, resting a little at each stop
+    const measure = () => { const top = root.offsetTop, vh = innerHeight; mids = sections.map((s, i) => (i ? top + s.offsetTop + (s.offsetHeight - vh) / 2 : 0)); };
+    const scroll = (now = false) => {
+      let i = mids.findIndex((m) => m > scrollY) - 1; if (i < -1) i = mids.length - 1;
+      i = Math.max(0, Math.min(mids.length - 2, i));
+      const q = i + Math.max(0, Math.min(1, (scrollY - mids[i]) / (mids[i + 1] - mids[i])));
+      world?.set(i + smooth(0.1, 0.9, q - i), now);
+      copies.forEach((c, k) => {
+        const d = q - k, o = 1 - smooth(0.16, 0.4, Math.abs(d));
+        c.style.opacity = o.toFixed(3); c.style.transform = `translateY(${(-d * 70).toFixed(1)}px)`; c.style.pointerEvents = o < 0.5 ? 'none' : '';
+      });
+      root.classList.toggle('past', scrollY > root.offsetTop + root.offsetHeight - innerHeight * 0.7);
+      const n = Math.round(q);
+      if (n !== current) { current = n; links.forEach((a, k) => (k === n ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))); }
+    };
+
+    let slow = 0, frames = 0, governing = true;
+    const frame = (t: number) => {
+      raf = requestAnimationFrame(frame);
+      const ms = t - last; last = t;
+      world!.step(Math.min(ms / 1000, 1 / 30));
+      root.style.cursor = world!.hovered >= 0 ? 'pointer' : '';
+      if (governing && ms < 250 && ++frames > 50) { slow += ms; if (frames === 110) { if (slow / 60 > 25) governing = world!.ease(); frames = 0; slow = 0; } }
+    };
+    const run = () => {
+      const go = !!world && seen && !document.hidden;
+      if (go && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+      if (!go && raf) { cancelAnimationFrame(raf); raf = 0; }
+    };
+
+    const stop = () => { off.abort(); cancelAnimationFrame(raf); raf = 0; io.disconnect(); ro.disconnect(); world?.destroy(); world = undefined; };
+    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); });
+    const ro = new ResizeObserver(() => { if (!world) return; measure(); world.size(); scroll(true); });
+
+    const plain = () => { root.classList.remove('live', 'shown'); document.documentElement.classList.remove('has-world'); copies.forEach((c) => c.removeAttribute('style')); };
+    const place = () => { const a = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null; if (a && scrollY < 2) a.scrollIntoView({ behavior: 'instant' }); };
+    if (!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })) return;
+    root.classList.add('live'); document.documentElement.classList.add('has-world');
+    measure(); place(); scroll();
+
+    addEventListener('scroll', () => scroll(), on);
+    const load = async () => {
+      try {
+        const { createWorld } = await import('../lib/world/world');
+        if (off.signal.aborted) return;
+        const lite = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
+        const made = await createWorld(canvas, { lite, panels });
+        if (off.signal.aborted) { made.destroy(); return; }
+        world = made;
+      } catch { stop(); plain(); return; }
+      root.classList.add('shown');
+      measure();
+      if (scrollY > innerHeight) world.form(1);
+      scroll(true); io.observe(root); ro.observe(view); run();
+      addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const b = view.getBoundingClientRect(); world?.move(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2, e.clientY < b.bottom); }, on);
+      document.addEventListener('visibilitychange', run, on);
+      canvas.addEventListener('webglcontextlost', () => { stop(); plain(); }, on);
+      root.addEventListener('click', (e) => {
+        if (!world || world.hovered < 0 || (e.target as Element).closest('a, button, .copy')) return;
+        sections[world.hovered + 2].querySelector<HTMLElement>('[data-open]')?.click();
+      }, { signal: off.signal });
+      // Keyboard: bring a section into view when something in it gets focus
+      root.addEventListener('focusin', (e) => {
+        const k = sections.findIndex((s) => s.contains(e.target as Node));
+        if (k >= 0 && Number(copies[k].style.opacity) < 0.9) scrollTo({ top: mids[k] });
+      }, { signal: off.signal });
+    };
+    if (document.readyState === 'complete') load(); else addEventListener('load', load, { once: true });
+    document.addEventListener('astro:before-swap', () => { stop(); document.documentElement.classList.remove('has-world'); }, { once: true });
+  }
+  document.addEventListener('astro:page-load', init);
+</script>
+
+<style is:global>
+  /* The home page is always dark, so the world and the page around it match */
+  :root:root:has(.world) {
+    color-scheme: dark;
+    --bg: #04070c; --bg-alt: #070c13; --surface: #0c131d; --surface-2: #131d2a; --border: #223143; --border-strong: #49617c;
+    --text: #eef4f8; --text-muted: #b6c4d2; --text-faint: #98a8b8; --navy: #070d15; --heading: #f2f7fb;
+    --accent: #f5a06c; --accent-hover: #ffc09a; --accent-soft: #2c1c13; --accent-contrast: #1d0e05;
+    --teal: #63d6d8; --teal-soft: #0e2b30; --teal-contrast: #04191b; --plate: #f4f6f9;
+    --ok: #6fd69c; --ok-bg: #10281b; --warn: #ffc069; --warn-bg: #33230e; --info: #63d6d8; --info-bg: #0e2b30;
+    --shadow-sm: none; --shadow: 0 8px 24px -8px rgb(0 0 0 / 0.7); --shadow-lg: 0 20px 40px -12px rgb(0 0 0 / 0.8);
+  }
+  :root:has(.world) .theme-toggle { display: none; }
+  :root:has(.world) .site-header.site-header { background: linear-gradient(rgb(4 7 12 / 0.92), rgb(4 7 12 / 0.8) 68%, rgb(4 7 12 / 0)); border-bottom: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  :root:has(.world) .site-header .search-trigger.search-trigger { background: rgb(12 22 34 / 0.6); border-color: var(--border-strong); }
+  :root:has(.world):not(.has-world) .site-header.site-header { background: #04070c; }
+</style>
+<style>
+  .world { position: relative; }
+  .view, .rail { display: none; }
+  .copy :global(.top) { margin: var(--s5) 0 0; }
+  .ch { padding: var(--s7) var(--s4); max-width: 760px; margin-inline: auto; }
+  h1 { font-size: clamp(1.6rem, 1.1rem + 1.7vw, 2.45rem); line-height: 1.22; margin-bottom: var(--s4); text-wrap: pretty; }
+  .me { color: var(--accent); }
+  h2 { font-size: clamp(1.7rem, 1.2rem + 2vw, 2.7rem); line-height: 1.1; letter-spacing: -0.03em; margin-bottom: var(--s3); }
+  .copy p { margin: 0 0 var(--s4); color: #d2dde6; }
+  .aim { max-width: 44ch; }
+  .copy .count { margin-bottom: var(--s2); font-size: var(--fs-sm); font-weight: 600; color: var(--teal); }
+  .copy .tiny { margin: var(--s5) 0 0; font-size: var(--fs-xs); color: var(--text-muted); }
+  .second { margin-top: var(--s6); }
+  .acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+  .acts .btn:not(.btn-primary) { --btn-bg: rgb(12 22 34 / 0.72); }
+  .links { display: inline-flex; gap: var(--s4); }
+  .links a { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--fs-sm); font-weight: 600; }
+  .nums { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4) var(--s5); margin: 0 0 var(--s5); }
+  .nums > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+  .nums dt { font-size: var(--fs-xs); line-height: 1.4; color: #c3d0dc; }
+  .nums em { display: block; font-style: normal; font-weight: 600; color: var(--teal); }
+  .nums dd { margin: 0; font-size: 1.75rem; font-weight: 640; line-height: 1.2; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .nums small { margin-left: 4px; font-size: 1rem; color: var(--accent); letter-spacing: 0; }
+  .copy :global(.flat) { width: 100%; height: auto; border-radius: var(--radius-lg); margin-bottom: var(--s4); }
+  .email { display: flex; align-items: center; max-width: 340px; padding-left: var(--s4); margin-bottom: var(--s4); border: 1px solid var(--border-strong); border-radius: var(--radius); background: rgb(12 22 34 / 0.72); }
+  .email a { flex: 1; display: flex; align-items: center; min-height: 44px; color: var(--text); text-decoration: none; font-weight: 600; }
+
+  /* With the 3D world running */
+  .live { margin-top: calc(-1 * var(--header-h)); }
+  .under { position: absolute; inset: 0; }
+  .live .view { display: block; position: sticky; top: 0; height: 100svh; overflow: hidden; background: radial-gradient(60% 80% at 68% 45%, #0b2f3c, #0a1224 55%, #04070c); }
+  .view canvas { opacity: 0; transition: opacity 1s; }
+  .shown .view canvas { opacity: 1; }
+  .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(3 6 10 / 0.84), rgb(3 6 10 / 0.66) 30%, transparent 56%); }
+  .live .ch { position: relative; max-width: none; margin: 0; padding: 0; height: 165svh; }
+  .live .first { height: 130svh; }
+  .mark { position: absolute; top: calc((165svh - 100svh) / 2); scroll-margin-top: 0; }
+  .first .mark { top: 0; }
+  .world:not(.live) .mark { position: static; display: block; scroll-margin-top: 0; }
+  .live .pin { position: sticky; top: 0; height: 100svh; display: grid; align-content: center; padding: var(--header-h) clamp(1.25rem, 5vw, 5.5rem) var(--s5); overflow: clip; pointer-events: none; }
+  .live .copy { width: min(430px, 40vw); pointer-events: auto; will-change: opacity, transform; }
+  .live .first .copy { width: min(520px, 46vw); }
+  .live :global(.flat) { display: none; }
+
+  .live .rail { display: block; position: fixed; right: var(--s4); top: 50%; z-index: 4; transform: translateY(-50%); }
+  .live.past .rail { visibility: hidden; }
+  .rail ul { list-style: none; margin: 0; padding: 0; }
+  .rail a { position: relative; display: flex; align-items: center; justify-content: flex-end; width: 32px; height: 32px; margin-left: auto; color: #fff; text-decoration: none; }
+  .rail a::after { content: ''; width: 14px; height: 2px; background: #a9bccb; transition: width 0.25s, background 0.25s; }
+  .rail a[aria-current]::after { width: 28px; background: var(--accent); }
+  .rail span { position: absolute; right: 40px; padding: 4px 10px; border-radius: var(--radius-sm); background: rgb(6 12 19 / 0.9); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .rail a:hover span, .rail a:focus-visible span { opacity: 1; }
+
+  @media (min-width: 900px) and (max-width: 1279px) {
+    .shade { background: linear-gradient(90deg, rgb(3 6 10 / 0.88), rgb(3 6 10 / 0.84) 42%, transparent 62%); }
+  }
+  @media (max-width: 899px), (max-aspect-ratio: 1 / 1) {
+    /* The dark backing follows the text, however tall it is */
+    .shade { background: linear-gradient(transparent 60%, rgb(3 6 10 / 0.6)); }
+    .live .copy { position: relative; }
+    .live .copy::before { content: ''; position: absolute; z-index: -1; inset: -72px -100vw calc(-1 * var(--s5)); background: linear-gradient(transparent, rgb(3 6 10 / 0.8) 84px, rgb(3 6 10 / 0.9)); }
+    .live .pin { align-content: end; padding: var(--header-h) var(--s5) var(--s5); }
+    .live .copy, .live .first .copy { width: min(560px, 100%); }
+    .live .rail { display: none; }
+    .live h1 { font-size: clamp(1.25rem, 1rem + 1.6vw, 1.9rem); }
+    .live h2 { font-size: 1.6rem; }
+    .live .copy p { font-size: 0.97rem; line-height: 1.5; margin-bottom: var(--s3); }
+    .live .nums { gap: var(--s3) var(--s4); margin-bottom: var(--s4); }
+    .live .nums dd { font-size: 1.35rem; }
+    .live .second { margin-top: var(--s5); }
+    .live .copy .tiny { font-size: var(--fs-xs); margin: var(--s3) 0 0; }
+  }
+  @media (max-height: 620px) and (max-width: 899px) {
+    .live .copy p { margin-bottom: var(--s2); font-size: 0.9rem; }
+    .live .acts { gap: var(--s2); }
+    .live .first .aim { display: none; }
+  }
+  /* Phones held sideways: text on the left, scene on the right */
+  @media (max-height: 500px) and (orientation: landscape) {
+    .live .copy, .live .first .copy { width: 56vw; }
+    .live .copy::before { inset: -100vh -8vw -100vh -100vw; background: linear-gradient(90deg, rgb(3 6 10 / 0.9) 88%, transparent); }
+    .live h1 { font-size: 1.15rem; }
+    .live h2 { font-size: 1.3rem; margin-bottom: var(--s2); }
+    .live .nums dd { font-size: 1.1rem; }
+    .live .nums { gap: var(--s2) var(--s4); margin-bottom: var(--s2); }
+  }
+</style>
