@@ -3,6 +3,7 @@ import { Picture } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import Icon from '../components/Icon.astro';
+import CoolingGame from '../components/CoolingGame.astro';
 import AboutMe from '../components/AboutMe.astro';
 import { site, filters, githubUrl } from '../lib/site';
 import { skills } from '../lib/resume';
@@ -41,14 +42,12 @@ const jsonLd = {
     <div class="container hero-grid">
       <div class="intro">
         <p class="eyebrow">UCLA Mechanical Engineering · Class of 2028</p>
-        <h1 data-pagefind-meta="title:Mahatwa Kumar · Home">{site.name}</h1>
-        <p class="headline">{site.headline}</p>
-        <p class="lead">
-          I'm a Mechanical Engineering junior at UCLA. I design and simulate liquid cooling for processor packages, memory and battery cells.
-          On every project I show the set-up behind each result and how I checked it.
-        </p>
+        <h1 data-pagefind-meta="title:Mahatwa Kumar · Home">
+          I'm <span class="me">Mahatwa Kumar</span>, a mechanical engineering student at UCLA who designs and simulates liquid cooling for processors, memory and EV batteries.
+        </h1>
         <div class="cta">
           <a class="btn btn-primary" href="#projects">View projects <Icon name="arrow-right" /></a>
+          <a class="btn" href="#play">Try the cooling game</a>
           <a class="btn" href="/resume.pdf"><Icon name="file" /> Resume</a>
           <a class="btn" href="#contact"><Icon name="mail" /> Contact</a>
         </div>
@@ -114,6 +113,14 @@ const jsonLd = {
     </div>
   </section>
 
+  <section class="section play" id="play" aria-labelledby="play-h" data-pagefind-ignore>
+    <div class="container">
+      <p class="eyebrow">Try it yourself</p>
+      <h2 id="play-h">Can you keep the battery cool?</h2>
+      <CoolingGame />
+    </div>
+  </section>
+
   <section class="section section-alt" aria-labelledby="skills-h">
     <div class="container">
       <div class="section-head">
@@ -130,6 +137,16 @@ const jsonLd = {
           </div>
         ))}
       </div>
+    </div>
+  </section>
+
+  <section class="guest" aria-labelledby="guest-h">
+    <div class="container guest-in">
+      <div>
+        <h2 id="guest-h">Leave your mark</h2>
+        <p class="muted">Draw a doodle and sign my guestbook.</p>
+      </div>
+      <a class="btn" href="/guestbook/">Sign the guestbook <Icon name="arrow-right" /></a>
     </div>
   </section>
 
@@ -211,8 +228,14 @@ const jsonLd = {
   .hero { padding-block: var(--s6) var(--s7); overflow: hidden; }
   .hero-grid { display: grid; gap: var(--s5); align-items: center; }
   @media (min-width: 960px) { .hero-grid { grid-template-columns: 1.05fr 1fr; gap: var(--s6); } .hero { padding-block: var(--s8); } }
-  h1 { margin-bottom: var(--s3); }
-  .headline { font-size: var(--fs-xl); line-height: 1.35; font-weight: 600; color: var(--text); max-width: 30ch; margin-bottom: var(--s4); letter-spacing: -0.01em; }
+  h1 { font-size: clamp(1.7rem, 1.3rem + 1.6vw, 2.3rem); line-height: 1.25; margin-bottom: var(--s3); text-wrap: pretty; }
+  .me { color: var(--accent); }
+  .play { padding-top: 0; }
+  .play h2 { margin-bottom: var(--s5); }
+  .guest { padding-block: var(--s6); }
+  .guest-in { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: center; justify-content: space-between; }
+  .guest h2 { font-size: var(--fs-xl); margin-bottom: var(--s1); }
+  .guest p { margin: 0; }
   .cta { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s5); }
   .model { position: relative; }
   .model::before {

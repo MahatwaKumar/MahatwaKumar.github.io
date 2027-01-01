@@ -24,8 +24,8 @@ const H = headingLevel;
   <div class="body">
     <div class="meta"><StatusBadge status={d.status} /></div>
     <H class="title"><a href={`/projects/${d.slug}/`}>{d.shortTitle ?? d.title}</a></H>
+    <KeyResults items={d.keyResults.slice(0, 2)} compact />
     <p class="sum">{d.cardSummary}</p>
-    {!small && <KeyResults items={d.keyResults.slice(0, 2)} compact />}
     <div class="foot"><SoftwareChips items={d.software} max={4} /></div>
   </div>
 </article>

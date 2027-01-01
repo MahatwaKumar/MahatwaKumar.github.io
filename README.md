@@ -30,6 +30,7 @@ public/
   models/<slug>.glb     3D models (+ poster stills)
   files/<slug>/         downloadable drawings
   resume.pdf
+src/data/guestbook.json guestbook notes: paste the { ... } line from a visitor's email into the list, separated by commas
 archive/                projects taken off the site, kept so they can come back (see archive/README.md)
 bundles/                project source bundles (git-ignored)
 ```

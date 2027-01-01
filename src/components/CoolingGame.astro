@@ -1,0 +1,198 @@
+---
+// Playable version of the EV battery cold plate study. Every temperature and pump power is a CFD
+// result from that study (the same points as its pump-power chart), rounded for display.
+import Icon from './Icon.astro';
+
+const layouts = [
+  { id: 'serpentine', name: 'Serpentine', hint: 'One long winding channel' },
+  { id: 'parallel', name: 'Parallel Z', hint: 'Ten straight channels' },
+  { id: 'pin', name: 'Pin-fin', hint: '338 small pins' },
+];
+const rounds = [
+  { heat: 30, limit: 45 },
+  { heat: 20, limit: 30 },
+  { heat: 30, limit: 30 },
+];
+const pins = Array.from({ length: 9 }, (_, r) => Array.from({ length: 22 }, (_, c) => [36 + c * 15 + (r % 2) * 7.5, 30 + r * 15])).flat();
+---
+<div class="game card" id="cool-game">
+  <div class="stage">
+    <svg viewBox="0 0 400 180" role="img" aria-label="Plan view of four battery cells on the chosen cold plate. Not to scale.">
+      <rect class="plate" x="10" y="10" width="380" height="160" rx="10" />
+      <g class="cells">
+        {[0, 1, 2, 3].map((i) => <rect x={30 + i * 88} y="24" width="76" height="132" rx="6" />)}
+      </g>
+      <g class="flow" data-layout="serpentine"><path d="M10 34H370V56H30V78H370V100H30V122H370V146H10" /></g>
+      <g class="flow" data-layout="parallel" {...{ hidden: true }}>
+        {Array.from({ length: 10 }, (_, i) => <path d={`M24 ${27 + i * 14}H376`} />)}
+        <path d="M10 27H24V153M376 27V153H390" />
+      </g>
+      <g class="flow" data-layout="pin" {...{ hidden: true }}>
+        {[38, 68, 98, 128, 150].map((y) => <path d={`M10 ${y}H390`} />)}
+        {pins.map(([x, y]) => <circle cx={x} cy={y} r="3" />)}
+      </g>
+    </svg>
+    <dl class="read">
+      <div><dt>Hottest cell</dt><dd id="cg-temp">–</dd></div>
+      <div><dt>Pump power</dt><dd id="cg-power">–</dd></div>
+    </dl>
+  </div>
+
+  <div class="panel">
+    <div class="rounds" role="group" aria-label="Choose a round">
+      {rounds.map((r, i) => <button type="button" data-round={i} data-heat={r.heat} data-limit={r.limit} aria-pressed={i === 0 ? 'true' : 'false'}>Round {i + 1}</button>)}
+    </div>
+    <p class="goal">Each cell gives off <strong id="cg-heat">30 W</strong>. Keep the hottest one at or below <strong id="cg-limit">45 °C</strong>, using as little pump power as you can.</p>
+
+    <fieldset>
+      <legend>Channel layout</legend>
+      <div class="opts">
+        {layouts.map((l, i) => (
+          <label><input type="radio" name="cg-layout" value={l.id} checked={i === 0} /><span><b>{l.name}</b><small>{l.hint}</small></span></label>
+        ))}
+      </div>
+    </fieldset>
+
+    <label class="flowlab" for="cg-flow">Water flow <output id="cg-flow-out" for="cg-flow">0.5 L/min</output></label>
+    <input type="range" id="cg-flow" min="0" max="3" step="1" value="1" aria-valuetext="0.5 L/min" />
+
+    <button type="button" class="btn btn-primary" id="cg-run">Run it <Icon name="arrow-right" /></button>
+    <p class="msg" id="cg-msg" role="status"></p>
+  </div>
+
+  <p class="foot muted">
+    Real results from my <a href="/projects/ev-battery-cold-plate/">EV battery cold plate</a> study: simulated in Ansys Fluent, water in at 22 °C, 10% pump
+    efficiency assumed. Nothing here is measured. The 45 °C limit comes from the study; I set the 30 °C targets for this game.
+  </p>
+</div>
+
+<script>
+  // [hottest cell °C, pump power W] at 0.25, 0.5, 1.0 and 1.5 L/min
+  const FLOWS = [0.25, 0.5, 1, 1.5];
+  const PUMP: Record<string, number[]> = {
+    serpentine: [0.0633, 0.396, 3.02, 9.53],
+    parallel: [0.0144, 0.0872, 0.708, 2.26],
+    pin: [0.0123, 0.0724, 0.601, 1.93],
+  };
+  const TEMP: Record<string, Record<string, number[]>> = {
+    serpentine: { 20: [33.0, 30.5, 27.0, 26.4], 30: [38.4, 34.8, 29.5, 28.6] },
+    parallel: { 20: [39.2, 35.8, 33.1, 31.9], 30: [47.8, 42.6, 38.7, 36.8] },
+    pin: { 20: [34.9, 30.8, 28.3, 27.5], 30: [41.3, 35.2, 31.5, 30.3] },
+  };
+  const watts = (p: number) => (p < 0.1 ? `${Math.round(p * 1000)} mW` : `${p.toFixed(p < 1 ? 2 : 1)} W`);
+
+  function init() {
+    const game = document.getElementById('cool-game');
+    if (!game || game.dataset.ready) return;
+    game.dataset.ready = '1';
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const roundBtns = [...game.querySelectorAll<HTMLButtonElement>('[data-round]')];
+    const cells = game.querySelector<SVGGElement>('.cells')!;
+    const flow = $<HTMLInputElement>('cg-flow');
+    const msg = $('cg-msg');
+    let round = roundBtns[0];
+
+    const layout = () => game.querySelector<HTMLInputElement>('[name="cg-layout"]:checked')!.value;
+    const reset = () => {
+      $('cg-temp').textContent = $('cg-power').textContent = '–';
+      cells.style.fill = '';
+      game.dataset.result = '';
+      msg.textContent = '';
+    };
+    const draw = () => {
+      const text = `${FLOWS[+flow.value]} L/min`;
+      $('cg-flow-out').textContent = text;
+      flow.setAttribute('aria-valuetext', text);
+      game.querySelectorAll<SVGGElement>('.flow').forEach((g) => g.toggleAttribute('hidden', g.dataset.layout !== layout()));
+      game.style.setProperty('--dur', `${(1.2 / FLOWS[+flow.value]).toFixed(2)}s`);
+      reset();
+    };
+    const pick = (b: HTMLButtonElement) => {
+      round = b;
+      roundBtns.forEach((r) => r.setAttribute('aria-pressed', String(r === b)));
+      $('cg-heat').textContent = `${b.dataset.heat} W`;
+      $('cg-limit').textContent = `${b.dataset.limit} °C`;
+      reset();
+    };
+    roundBtns.forEach((b) => b.addEventListener('click', () => pick(b)));
+    flow.addEventListener('input', draw);
+    game.querySelectorAll('[name="cg-layout"]').forEach((r) => r.addEventListener('change', draw));
+
+    $('cg-run').addEventListener('click', () => {
+      const heat = round.dataset.heat!;
+      const limit = Number(round.dataset.limit);
+      const l = layout();
+      const i = +flow.value;
+      const t = TEMP[l][heat][i];
+      const p = PUMP[l][i];
+      // Cheapest choice that meets this round's limit
+      let best = Infinity;
+      for (const k of Object.keys(PUMP)) PUMP[k].forEach((w, j) => { if (TEMP[k][heat][j] <= limit) best = Math.min(best, w); });
+
+      $('cg-temp').textContent = `${t.toFixed(1)} °C`;
+      $('cg-power').textContent = watts(p);
+      const hot = Math.max(0, Math.min(1, (t - 24) / 24));
+      cells.style.fill = `color-mix(in oklab, #d9431f ${Math.round(hot * 100)}%, #2c6fb3)`;
+
+      const last = roundBtns.indexOf(round) === roundBtns.length - 1;
+      if (t > limit) {
+        game.dataset.result = 'hot';
+        msg.textContent = `Too hot by ${(t - limit).toFixed(1)} °C. Try more flow or another layout.`;
+      } else if (p > best) {
+        game.dataset.result = 'ok';
+        const times = p / best;
+        msg.textContent = `Cool enough, but another choice does it with ${times < 10 ? times.toFixed(1) : Math.round(times)}× less pump power.`;
+      } else {
+        game.dataset.result = 'best';
+        round.dataset.done = '1';
+        msg.textContent = last
+          ? 'Best answer. The serpentine wins here: no other layout reaches 30 °C at this heat load.'
+          : 'Best answer: nothing else in the study meets the limit with less pump power. Try the next round.';
+      }
+      if (l === 'serpentine' && i === 3) msg.textContent += ' (This simulation did not fully converge.)';
+    });
+    draw();
+  }
+  document.addEventListener('astro:page-load', init);
+</script>
+
+<style>
+  .game { padding: var(--s5); display: grid; gap: var(--s5); }
+  @media (min-width: 900px) { .game { grid-template-columns: 1.15fr 1fr; gap: var(--s5) var(--s6); } }
+  .stage { display: flex; flex-direction: column; gap: var(--s4); justify-content: center; }
+  svg[role='img'] { width: 100%; height: auto; display: block; }
+  /* Same dark plate in both themes, so the water stays visible on hot and cold cells */
+  .plate { fill: #18223a; stroke: #33415f; }
+  .cells { fill: #3b4a6b; transition: fill 0.8s var(--ease); }
+  .flow path { fill: none; stroke: #bcd4ff; stroke-width: 4; stroke-linejoin: round; stroke-dasharray: 10 8; animation: flow var(--dur, 2s) linear infinite; }
+  .flow circle { fill: #18223a; stroke: #7f8fae; }
+  .flow[hidden] { display: none; }
+  @keyframes flow { to { stroke-dashoffset: -72; } }
+  @media (prefers-reduced-motion: reduce) { .flow path { animation: none; } .cells { transition: none; } }
+  .read { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin: 0; }
+  .read div { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s3) var(--s4); }
+  .read dt { color: var(--text-muted); font-size: var(--fs-sm); }
+  .read dd { margin: 0; font: 600 var(--fs-xl)/1.3 var(--font-mono); }
+  .rounds { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s4); }
+  .rounds button { min-height: 44px; padding: 0 var(--s4); border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); font: 600 var(--fs-sm) var(--font-sans); cursor: pointer; }
+  .rounds button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+  .rounds button[data-done]::after { content: ' ✓'; }
+  .goal { margin: 0 0 var(--s4); }
+  fieldset { border: 0; margin: 0 0 var(--s4); padding: 0; min-width: 0; }
+  legend, .flowlab { font-weight: 600; font-size: var(--fs-sm); margin-bottom: var(--s2); padding: 0; }
+  .opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+  @media (max-width: 520px) { .opts { grid-template-columns: 1fr; } }
+  .opts input { position: absolute; opacity: 0; }
+  .opts label { position: relative; cursor: pointer; }
+  .opts span { display: flex; flex-direction: column; height: 100%; min-height: 44px; padding: var(--s3); border: 1px solid var(--border-strong); border-radius: var(--radius); font-size: var(--fs-sm); }
+  .opts small { color: var(--text-muted); font-size: var(--fs-xs); }
+  .opts input:checked + span { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+  .opts input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .flowlab { display: flex; justify-content: space-between; }
+  .flowlab output { font-family: var(--font-mono); }
+  input[type='range'] { width: 100%; min-height: 32px; accent-color: var(--accent); margin: 0 0 var(--s4); }
+  .msg { min-height: 3.2em; margin: var(--s3) 0 0; font-weight: 600; font-size: var(--fs-sm); }
+  .game[data-result='hot'] .msg { color: var(--warn); }
+  .game[data-result='best'] .msg { color: var(--ok); }
+  .foot { font-size: var(--fs-sm); margin: 0; grid-column: 1 / -1; }
+</style>

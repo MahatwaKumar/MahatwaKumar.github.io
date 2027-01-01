@@ -2,7 +2,6 @@
 export const site = {
   name: 'Mahatwa Kumar',
   title: 'Mahatwa Kumar · Mechanical Engineering',
-  headline: 'Mechanical engineering student working on thermal design and electronics cooling',
   description:
     'Portfolio of Mahatwa Kumar, Mechanical Engineering junior at UCLA: thermal design, electronics cooling, liquid cold plates and heat transfer CFD.',
   email: 'mahatwa1856@g.ucla.edu',
