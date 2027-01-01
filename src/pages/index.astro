@@ -1,6 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
-import ProjectCard from '../components/ProjectCard.astro';
+import { Image } from 'astro:assets';
+import Detail from '../components/Detail.astro';
+import KeyResults from '../components/KeyResults.astro';
+import SoftwareChips from '../components/SoftwareChips.astro';
+import StatusBadge from '../components/StatusBadge.astro';
 import Icon from '../components/Icon.astro';
 import HeroStack from '../components/HeroStack.astro';
 import CoolingGame from '../components/CoolingGame.astro';
@@ -9,10 +13,6 @@ import { skills } from '../lib/resume';
 import { getProjects } from '../lib/projects';
 
 const projects = await getProjects();
-const groups = [
-  { id: 'cooling', title: 'Thermal and electronics cooling', items: projects.filter((p) => p.data.featured), small: false },
-  { id: 'other', title: 'Other projects', items: projects.filter((p) => !p.data.featured), small: true },
-];
 const counts = Object.fromEntries(filters.map((f) => [f.id, f.id === 'all' ? projects.length : projects.filter((p) => p.data.tags.includes(f.id as never)).length]));
 
 const stats = [
@@ -21,6 +21,16 @@ const stats = [
   { value: 10.3, decimals: 1, unit: '°C', label: 'Hotter memory at the coolant outlet than at the inlet, 1.5 L/min (simulated)' },
   { value: 27, decimals: 0, unit: '×', label: 'Lower pressure drop, pin-fin against serpentine battery plate, for similar cooling (simulated)' },
 ];
+
+// Memory blocks on the map. Each opens its own detail window.
+const blocks = [
+  { area: 'a', id: 'about', n: 1, title: 'What I do', line: 'Liquid cooling and heat transfer CFD for chips and batteries' },
+  { area: 'b', id: 'next', n: 2, title: "What I'm after", line: 'Internships and research in thermal engineering' },
+  { area: 'c', id: 'skills', n: 3, title: 'Skills', line: 'OpenFOAM, Ansys Fluent, SolidWorks and more' },
+  { area: 'd', id: 'contact', n: 4, title: 'Contact', line: 'Email, LinkedIn and GitHub' },
+];
+// Traces between a memory block and the processor: straight, 45-degree jog, straight
+const traces = Array.from({ length: 9 }, (_, i) => { const y = 34 + i * 4, z = 18 + i * 8; return `M0 ${y}H${26 + Math.abs(4 - i) * 5}L${62 + Math.abs(4 - i) * 3} ${z}H100`; });
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -57,36 +67,33 @@ const jsonLd = {
   </section>
   </div>
 
-  <!-- Section map laid out like the chip package: projects on the processor, the rest on the memory stacks -->
-  <div class="map" id="map">
-    <div class="die">
-      <div class="cell a">
-      <section class="tile hbm" id="about" aria-labelledby="do-h">
-        <header><h2 id="do-h">What I do</h2><span aria-hidden="true">HBM 1</span></header>
-        <div class="in">
-          <p>I get heat out of things that make a lot of it in a small space.</p>
-          <ul>{aboutMe.groups[0].points.map((p) => <li>{p}</li>)}</ul>
-          <a class="more" href="/about/">More about me <Icon name="arrow-right" /></a>
-        </div>
-      </section>
-      </div>
+  <!-- Section map drawn like a chip package from above: projects on the processor, the rest on the memory -->
+  <section class="map" id="map" aria-label="Section map">
+    <div class="board" id="projects">
+      <div class="die">
+        {blocks.map((b) => (
+          <Fragment>
+            <div class:list={['hbm', b.area]} id={b.id}>
+              <span class="ref" aria-hidden="true">HBM {b.n}</span>
+              <h2><button type="button" data-open={`${b.id}-detail`} aria-haspopup="dialog">{b.title}</button></h2>
+              <p>{b.line}</p>
+              <span class="plus" aria-hidden="true"><Icon name="maximize" /></span>
+            </div>
+            <div class:list={['bus', `bus-${b.area}`]} aria-hidden="true">
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                {traces.map((t) => <path d={t} />)}
+                {[1, 4, 7].map((i) => <path class="flow" d={traces[i]} />)}
+              </svg>
+            </div>
+          </Fragment>
+        ))}
 
-      <div class="cell b">
-      <section class="tile hbm" id="next" aria-labelledby="after-h">
-        <header><h2 id="after-h">What I'm after</h2><span aria-hidden="true">HBM 2</span></header>
-        <div class="in">
-          <ul>{aboutMe.groups[2].points.map((p) => <li>{p}</li>)}</ul>
-          <h3>{aboutMe.groups[1].title}</h3>
-          <ul>{aboutMe.groups[1].points.map((p) => <li>{p}</li>)}</ul>
-        </div>
-      </section>
-      </div>
-
-      <section class="tile gpu" id="projects" aria-labelledby="projects-h">
-        <header><h2 id="projects-h">Projects</h2><span aria-hidden="true">GPU</span></header>
-        <div class="in">
-          <p class="muted small">Every result is labelled simulated, predicted or measured.</p>
-          <div class="filters" role="group" aria-label="Filter projects by area">
+        <div class="gpu">
+          <div class="gpu-h">
+            <h2>Projects</h2>
+            <span class="ref" aria-hidden="true">GPU</span>
+          </div>
+          <div class="filters" role="group" aria-label="Highlight projects by area">
             {filters.map((f) => (
               <button type="button" class="fchip" data-filter={f.id} aria-pressed={f.id === 'all' ? 'true' : 'false'}>
                 {f.label} <span class="n" aria-hidden="true">{counts[f.id]}</span>
@@ -94,59 +101,89 @@ const jsonLd = {
             ))}
           </div>
           <p class="sr-only" aria-live="polite" id="filter-status"></p>
-          <div id="pgrid" data-pagefind-ignore>
-            {groups.map((g) => (
-              <section class="pgroup" aria-labelledby={`g-${g.id}`}>
-                <h3 class="gh" id={`g-${g.id}`}>{g.title}</h3>
-                <div class="pgrid">
-                  {g.items.map((p) => <ProjectCard project={p} small headingLevel="h4" />)}
-                </div>
-              </section>
+          <ul class="cores" id="cores" data-pagefind-ignore>
+            {projects.map((p) => (
+              <li class="core" data-tags={p.data.tags.join(' ')}>
+                <Image src={p.data.heroImage} alt="" widths={[240, 400].filter((w) => w <= p.data.heroImage.width)} sizes="220px" loading="lazy" class:list={{ contain: p.data.heroFit === 'contain' }} />
+                <h3><a href={`/projects/${p.data.slug}/`} data-open={`p-${p.data.slug}`} aria-haspopup="dialog">{p.data.shortTitle ?? p.data.title}</a></h3>
+                <span class="plus" aria-hidden="true"><Icon name="maximize" /></span>
+              </li>
             ))}
-          </div>
-          <h3 class="gh" id="glance-h">At a glance</h3>
-          <dl class="stats" aria-labelledby="glance-h" data-pagefind-ignore>
-            {stats.map((s) => (
-              <div class="stat">
-                <dt>{s.label}</dt>
-                <dd>{s.value.toLocaleString('en-US', { minimumFractionDigits: s.decimals })}<span class="u">{s.unit}</span></dd>
-              </div>
-            ))}
-          </dl>
+            <li class="core glance" data-tags="">
+              <span class="nums" aria-hidden="true">{stats.map((s) => <b>{s.value}<small>{s.unit}</small></b>)}</span>
+              <h3><button type="button" data-open="glance-detail" aria-haspopup="dialog">At a glance</button></h3>
+              <span class="plus" aria-hidden="true"><Icon name="maximize" /></span>
+            </li>
+          </ul>
         </div>
-      </section>
 
-      <div class="cell c">
-      <section class="tile hbm" id="skills" aria-labelledby="skills-h">
-        <header><h2 id="skills-h">Skills</h2><span aria-hidden="true">HBM 3</span></header>
-        <dl class="in sk">
-          {skills.map((g) => (
-            <div><dt>{g.group}</dt><dd><ul class="plain-list">{g.items.map((s) => <li>{s}</li>)}</ul></dd></div>
-          ))}
-        </dl>
-      </section>
-      </div>
-
-      <div class="cell d">
-      <section class="tile hbm" id="contact" aria-labelledby="contact-h">
-        <header><h2 id="contact-h">Contact</h2><span aria-hidden="true">HBM 4</span></header>
-        <div class="in">
-          <p>I'm interested in internships in thermal engineering, electronics cooling and battery thermal management. Email is the fastest way to reach me.</p>
-          <div class="email">
-            <a href={`mailto:${site.email}`}>{site.email}</a>
-            <button type="button" class="icon-btn" data-copy={site.email} aria-label="Copy email address"><Icon name="copy" /></button>
-          </div>
-          <div class="row">
-            <a class="btn btn-primary" href={`mailto:${site.email}`}><Icon name="mail" /> Email me</a>
-            <a class="btn" href={site.linkedin} rel="noopener"><Icon name="linkedin" /> LinkedIn</a>
-            {githubUrl && <a class="btn" href={githubUrl} rel="noopener"><Icon name="github" /> GitHub</a>}
-          </div>
+        <div class="title-block">
+          <span class="status" id="build-status">Select a block to open it</span>
+          <span class="tb">Package map, top view</span>
+          <span class="tb">Not to scale</span>
+          <span class="tb">Drawn by Mahatwa Kumar</span>
         </div>
-      </section>
+        <div class="cross" aria-hidden="true"><i></i><i></i></div>
       </div>
     </div>
+  </section>
   </div>
+
+  <div class="details">
+    <Detail id="about-detail" title="What I do" tag="HBM 1">
+      <p>I get heat out of things that make a lot of it in a small space.</p>
+      <ul class="pts">{aboutMe.groups[0].points.map((p) => <li>{p}</li>)}</ul>
+      <a class="more" href="/about/">More about me <Icon name="arrow-right" /></a>
+    </Detail>
+    <Detail id="next-detail" title="What I'm after" tag="HBM 2">
+      <ul class="pts">{aboutMe.groups[2].points.map((p) => <li>{p}</li>)}</ul>
+      <h3>{aboutMe.groups[1].title}</h3>
+      <ul class="pts">{aboutMe.groups[1].points.map((p) => <li>{p}</li>)}</ul>
+    </Detail>
+    <Detail id="skills-detail" title="Skills" tag="HBM 3">
+      <dl class="sk">
+        {skills.map((g) => (
+          <div><dt>{g.group}</dt><dd><ul class="plain-list">{g.items.map((s) => <li>{s}</li>)}</ul></dd></div>
+        ))}
+      </dl>
+    </Detail>
+    <Detail id="contact-detail" title="Contact" tag="HBM 4">
+      <p>I'm interested in internships in thermal engineering, electronics cooling and battery thermal management. Email is the fastest way to reach me.</p>
+      <div class="email">
+        <a href={`mailto:${site.email}`}>{site.email}</a>
+        <span class="copied" aria-live="polite"></span>
+        <button type="button" class="icon-btn" data-copy={site.email} aria-label="Copy email address"><Icon name="copy" /></button>
+      </div>
+      <div class="row">
+        <a class="btn btn-primary" href={`mailto:${site.email}`}><Icon name="mail" /> Email me</a>
+        <a class="btn" href={site.linkedin} rel="noopener"><Icon name="linkedin" /> LinkedIn</a>
+        {githubUrl && <a class="btn" href={githubUrl} rel="noopener"><Icon name="github" /> GitHub</a>}
+      </div>
+    </Detail>
+    {projects.map((p) => (
+      <Detail id={`p-${p.data.slug}`} title={p.data.shortTitle ?? p.data.title} tag="Project">
+        <div data-pagefind-ignore>
+          <Image class:list={['shot', { contain: p.data.heroFit === 'contain' }]} src={p.data.heroImage} alt="" widths={[640, 1000].filter((w) => w <= p.data.heroImage.width)} sizes="(min-width: 700px) 632px, 92vw" loading="lazy" />
+          <p class="st"><StatusBadge status={p.data.status} /></p>
+          <p>{p.data.cardSummary}</p>
+          <KeyResults items={p.data.keyResults.slice(0, 4)} compact />
+          <div class="soft"><SoftwareChips items={p.data.software} max={8} /></div>
+          <a class="btn btn-primary" href={`/projects/${p.data.slug}/`}>Read the full project <Icon name="arrow-right" /></a>
+        </div>
+      </Detail>
+    ))}
+    <Detail id="glance-detail" title="At a glance" tag="GPU">
+      <dl class="stats" data-pagefind-ignore>
+        {stats.map((s) => (
+          <div class="stat">
+            <dt>{s.label}</dt>
+            <dd>{s.value.toLocaleString('en-US', { minimumFractionDigits: s.decimals })}<span class="u">{s.unit}</span></dd>
+          </div>
+        ))}
+      </dl>
+    </Detail>
   </div>
+  <noscript><style is:inline>dialog.detail { display: block; position: static; margin: 16px auto; }</style></noscript>
 
   <section class="section play" id="play" aria-labelledby="play-h" data-pagefind-ignore>
     <div class="container">
@@ -169,52 +206,96 @@ const jsonLd = {
 </Base>
 
 <script>
-  function initFilters() {
-    const grid = document.getElementById('pgrid');
-    if (!grid) return;
-    const chips = [...document.querySelectorAll<HTMLButtonElement>('.fchip')];
-    const cards = [...grid.querySelectorAll<HTMLElement>('.pcard')];
-    const status = document.getElementById('filter-status');
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    const apply = (id: string, animate: boolean) => {
-      const first = new Map(cards.map((c) => [c, c.getBoundingClientRect()]));
-      chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.filter === id)));
-      let shown = 0;
-      cards.forEach((c) => {
-        const on = id === 'all' || (c.dataset.tags ?? '').split(' ').includes(id);
-        c.hidden = !on;
-        if (on) shown++;
-      });
-      grid.querySelectorAll<HTMLElement>('.pgroup').forEach((g) => { g.hidden = !g.querySelector('.pcard:not([hidden])'); });
-      if (status) status.textContent = `${shown} project${shown === 1 ? '' : 's'} shown`;
-      if (!animate || reduce) return;
-      // FLIP: animate cards from their old position to the new one.
-      cards.forEach((c) => {
-        if (c.hidden) return;
-        const a = first.get(c)!;
-        const b = c.getBoundingClientRect();
-        if (a.width === 0) {
-          c.animate([{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)' });
-        } else if (a.left !== b.left || a.top !== b.top) {
-          c.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.7,.2,1)' });
-        }
-      });
+  // Compact blocks open their detail window, which grows out of the block
+  function initDetails() {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const open = (id: string, from?: Element | null) => {
+      const d = document.getElementById(id) as HTMLDialogElement | null;
+      if (!d || d.open) return;
+      d.showModal();
+      d.scrollTop = 0;
+      if (reduce || !from) return;
+      const a = from.getBoundingClientRect(), b = d.getBoundingClientRect();
+      const move = `translate(${a.left + a.width / 2 - b.left - b.width / 2}px, ${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${a.width / b.width}, ${a.height / b.height})`;
+      d.animate([{ transform: move, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
     };
+    document.querySelectorAll<HTMLElement>('[data-open]').forEach((t) => t.addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return; // project links still open in a new tab
+      e.preventDefault();
+      open(t.dataset.open!, t.closest('.hbm, .core'));
+    }));
+    document.querySelectorAll<HTMLDialogElement>('dialog.detail').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+    // Links to a section, such as the Contact link in the intro, open its window
+    const fromHash = (h: string) => { if (/^#(about|next|skills|contact)$/.test(h)) open(`${h.slice(1)}-detail`); };
+    document.querySelectorAll<HTMLAnchorElement>('.hero a[href^="#"]').forEach((a) => a.addEventListener('click', () => fromHash(a.hash)));
+    fromHash(location.hash);
+    document.querySelector('.details [data-copy]')?.addEventListener('click', () => {
+      const c = document.querySelector('.copied')!;
+      c.textContent = 'Copied';
+      setTimeout(() => { c.textContent = ''; }, 2000);
+    });
+  }
 
-    const params = new URLSearchParams(location.search);
-    const initial = params.get('filter') ?? 'all';
-    apply(chips.some((c) => c.dataset.filter === initial) ? initial : 'all', false);
+  // The map draws itself once when it comes into view: outline, processor, memory, traces, then contents
+  function initBuild() {
+    const board = document.querySelector<HTMLElement>('.board');
+    if (!board || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const status = document.getElementById('build-status')!;
+    const done = status.textContent!;
+    const die = board.querySelector<HTMLElement>('.die')!;
+    const cross = board.querySelector<HTMLElement>('.cross')!;
+    const [v, h] = [...cross.children] as HTMLElement[];
+    const steps: [number, string, string | null][] = [
+      [0, 'Drawing the substrate', null], [500, 'Placing the processor', '.gpu'], [1000, 'Placing HBM 1', '.a'], [1250, 'Placing HBM 2', '.b'],
+      [1500, 'Placing HBM 3', '.c'], [1750, 'Placing HBM 4', '.d'], [2100, 'Routing the traces', '.gpu'], [2900, 'Adding the projects', '#cores'], [3900, done, null],
+    ];
+    const timers: number[] = [];
+    board.classList.add('arm');
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      board.classList.add('go');
+      steps.forEach(([t, text, sel]) => timers.push(window.setTimeout(() => {
+        status.textContent = text;
+        if (!sel) return;
+        const a = die.getBoundingClientRect(), b = die.querySelector(sel)!.getBoundingClientRect();
+        v.style.transform = `translateX(${b.left - a.left}px)`;
+        h.style.transform = `translateY(${b.top - a.top}px)`;
+      }, t)));
+      timers.push(window.setTimeout(() => board.classList.remove('arm', 'go'), 4300));
+    }, { rootMargin: '0px 0px -45% 0px' });
+    io.observe(board);
+    document.addEventListener('astro:before-swap', () => { io.disconnect(); timers.forEach(clearTimeout); }, { once: true });
+  }
 
+  // Filters light up the matching projects and dim the rest
+  function initFilters() {
+    const cores = [...document.querySelectorAll<HTMLElement>('.core')];
+    if (!cores.length) return;
+    const chips = [...document.querySelectorAll<HTMLButtonElement>('.fchip')];
+    const status = document.getElementById('filter-status')!;
+    const apply = (id: string) => {
+      chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.filter === id)));
+      let n = 0;
+      cores.forEach((c) => {
+        const on = id === 'all' || c.dataset.tags!.split(' ').includes(id);
+        c.classList.toggle('off', !on);
+        c.classList.toggle('lit', on && id !== 'all');
+        if (on && c.dataset.tags) n++;
+      });
+      status.textContent = id === 'all' ? '' : `${n} project${n === 1 ? '' : 's'} highlighted`;
+    };
+    const initial = new URLSearchParams(location.search).get('filter') ?? 'all';
+    apply(chips.some((c) => c.dataset.filter === initial) ? initial : 'all');
     chips.forEach((chip) => chip.addEventListener('click', () => {
       const id = chip.dataset.filter!;
       const url = new URL(location.href);
       if (id === 'all') url.searchParams.delete('filter'); else url.searchParams.set('filter', id);
       history.replaceState(history.state, '', url);
-      apply(id, true);
+      apply(id);
     }));
   }
-  document.addEventListener('astro:page-load', initFilters);
+  document.addEventListener('astro:page-load', () => { initDetails(); initBuild(); initFilters(); });
 </script>
 
 <style>
@@ -240,44 +321,133 @@ const jsonLd = {
     .track .intro:focus-within { opacity: 1; }
   }
 
-  /* Section map. The copper fins are drawn in CSS where the 3D plate isn't running. */
-  .map { position: relative; padding: var(--s5) var(--s4); background: repeating-linear-gradient(#a4551f 0 9px, #c26a35 9px 13px, #7d3d12 13px 18px); }
-  .package.pinned .map { background: none; padding-block: var(--s7); }
-  .die { --j: var(--join, 0); display: grid; gap: var(--s5); max-width: 1440px; margin-inline: auto; }
-  .cell { min-width: 0; }
-  .tile { --tone: var(--teal-band); min-width: 0; background: var(--surface); border-radius: var(--radius); overflow: clip; box-shadow: 0 10px 30px -10px rgb(60 24 4 / 0.55); }
-  .die { --teal-band: #0b6b67; }
-  .gpu { --tone: #12355b; }
-  .tile > header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); padding: var(--s3) var(--s4); background: var(--tone); color: #fff; }
-  .tile > header h2 { font-size: var(--fs-lg); color: #fff; margin: 0; }
-  .tile > header span { font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
-  .gpu > header { padding-inline: var(--s5); }
-  .gpu > header h2 { font-size: var(--fs-xl); }
-  .in { padding: var(--s4); margin: 0; }
-  .gpu .in { padding: var(--s5); }
-  .hbm .in { font-size: var(--fs-sm); line-height: 1.55; }
-  .hbm ul:not(.plain-list) { margin: 0; padding-left: 1.1em; display: grid; gap: var(--s2); color: var(--text-muted); }
-  .hbm h3 { font-size: var(--fs-base); margin: var(--s5) 0 var(--s2); }
+  /* Section map, drawn as a chip package from above. Same colours in light and dark, like a drawing sheet.
+     The copper fins around it are drawn in CSS where the 3D plate isn't running. */
+  .map { position: relative; padding: var(--s5) var(--s3); background: repeating-linear-gradient(#a4551f 0 9px, #c26a35 9px 13px, #7d3d12 13px 18px); }
+  .package.pinned .map { background: none; }
+  .board {
+    --line: #5fc4bb; --ink: #eef5f8; --dim: #b4c9d6; --cu: #f0a070;
+    position: relative; max-width: 1400px; margin-inline: auto; padding: 22px; border-radius: 6px; color: var(--ink);
+    background: #0d3b3c; border: 1px solid var(--line); box-shadow: 0 24px 60px -20px rgb(40 16 2 / 0.8);
+  }
+  /* Solder balls around the edge, and the pin 1 mark */
+  .board::before { content: ''; position: absolute; inset: 4px; background: radial-gradient(circle, #7fa9a4 0 2.5px, transparent 3px) 0 0 / 14px 14px round; }
+  .board::after { content: ''; position: absolute; left: 22px; top: 22px; border: 9px solid transparent; border-left-color: var(--cu); border-top-color: var(--cu); }
+  .die {
+    position: relative; display: grid; overflow: hidden; padding: var(--s4); border: 1px solid var(--line);
+    grid-template: 'a b' auto 'ba bb' 30px 'g g' auto 'bc bd' 30px 'c d' auto 't t' auto / 1fr 1fr; column-gap: var(--s3);
+    background: linear-gradient(rgb(127 180 200 / 0.09) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, rgb(127 180 200 / 0.09) 1px, transparent 1px) 0 0 / 24px 24px, #0b2440;
+  }
+  .a { grid-area: a; } .b { grid-area: b; } .c { grid-area: c; } .d { grid-area: d; } .gpu { grid-area: g; } .title-block { grid-area: t; }
+  .bus-a { grid-area: ba; } .bus-b { grid-area: bb; } .bus-c { grid-area: bc; } .bus-d { grid-area: bd; }
+  .ref { font-size: var(--fs-xs); font-weight: 600; color: var(--line); }
+  .hbm, .core { position: relative; transition: background-color 0.2s, border-color 0.2s; }
+  .hbm { padding: var(--s3); padding-right: 34px; border: 1px solid var(--line); background: #0b4a4d; box-shadow: inset 0 0 0 3px #0b2440, inset 0 0 0 4px rgb(95 196 187 / 0.5); scroll-margin-top: 30vh; }
+  .hbm h2 { margin: 2px 0 0; font-size: var(--fs-base); }
+  .hbm p { display: none; margin: var(--s1) 0 0; font-size: var(--fs-sm); line-height: 1.45; color: #d3e6e6; }
+  .hbm button, .core a, .core button { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+  .hbm button::after, .core a::after, .core button::after { content: ''; position: absolute; inset: 0; } /* whole block is clickable */
+  .hbm button:focus-visible, .core :is(a, button):focus-visible { outline: none; }
+  .hbm:has(:focus-visible), .core:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
+  .hbm:hover { background: #0e5f61; border-color: #fff; }
+  .plus { position: absolute; right: 8px; top: 8px; display: grid; color: var(--cu); pointer-events: none; }
+  .plus :global(svg) { width: 18px; height: 18px; }
+
+  .bus { position: relative; background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 9px) center / 82px 100% no-repeat; }
+  .bus svg { display: none; }
+  .bus path { fill: none; stroke: var(--line); stroke-width: 1; opacity: 0.75; vector-effect: non-scaling-stroke; }
+  .bus .flow { stroke: var(--cu); stroke-width: 2.5; opacity: 1; stroke-linecap: round; stroke-dasharray: 1 46; animation: flow 3s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -47; } }
+
+  .gpu { min-width: 0; display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3); border: 1px solid var(--cu); background: #12355b; box-shadow: inset 0 0 0 3px #0b2440, inset 0 0 0 4px rgb(240 160 112 / 0.5); }
+  .gpu-h { display: flex; align-items: baseline; justify-content: space-between; padding-inline: var(--s1); }
+  .gpu-h h2 { margin: 0; font-size: var(--fs-xl); color: var(--ink); }
+  .gpu-h .ref { color: var(--cu); }
+  .cores { flex: 1; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: var(--s2); }
+  .core { min-width: 0; display: flex; flex-direction: column; border: 1px solid #7d9bb8; background: #0b2440; transition: opacity 0.25s, background-color 0.2s, border-color 0.2s; }
+  .core :global(img) { flex: 1 1 84px; width: 100%; height: 84px; min-height: 84px; object-fit: cover; background: #fff; }
+  .core :global(img.contain) { object-fit: contain; }
+  .core h3 { margin: 0; padding: var(--s2) 30px var(--s2) var(--s2); font-size: var(--fs-sm); line-height: 1.3; min-height: calc(2.6em + 2 * var(--s2)); display: flex; align-items: center; }
+  .core .plus { top: auto; right: 6px; bottom: calc(1.3em + var(--s2) - 9px); }
+  @media (max-width: 360px) { .nums { grid-template-columns: 1fr; } .nums b:nth-child(n+3) { display: none; } .core h3 { font-size: 0.8125rem; overflow-wrap: anywhere; } }
+  @media (max-width: 1179px) { .core .plus { display: none; } .core h3 { padding-right: var(--s2); } }
+  .core:hover { background: #1b4a7c; border-color: #fff; }
+  .core.lit { border-color: var(--cu); box-shadow: 0 0 0 2px var(--cu); }
+  .core.off:not(:hover, :focus-within) { opacity: 0.3; }
+  .nums { flex: 1 1 84px; display: grid; grid-template-columns: 1fr 1fr; place-items: center; align-content: space-evenly; padding: var(--s2); border-bottom: 1px solid #7d9bb8; }
+  .nums b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+  .nums small { margin-left: 2px; font-size: 0.75rem; color: var(--line); }
+
+  .title-block { display: flex; flex-wrap: wrap; margin-top: var(--s4); border: 1px solid rgb(95 196 187 / 0.6); background: #0b2440; font-size: var(--fs-xs); color: var(--dim); }
+  .title-block span { padding: var(--s2) var(--s3); }
+  .status { flex: 1; min-width: 180px; color: var(--ink); font-weight: 600; }
+  .tb { display: none; border-left: 1px solid rgb(95 196 187 / 0.6); }
+  .cross { display: none; }
+
+  @media (min-width: 1000px) {
+    .map { padding: var(--s5); }
+    .package.pinned .map { padding-block: var(--s5) var(--s6); }
+    .board { display: grid; min-height: min(900px, calc(100svh - var(--header-h) - 2 * var(--s5))); }
+    .die { grid-template: 'a ba g bc c' 1fr 'b bb g bd d' 1fr 't t t t t' auto / 200px 62px minmax(0, 1fr) 62px 200px; column-gap: 0; }
+    .fchip { padding-inline: 10px; }
+    .hbm { align-self: center; min-height: 62%; display: flex; flex-direction: column; justify-content: center; padding: var(--s4); }
+    .hbm h2 { font-size: var(--fs-lg); }
+    .hbm p { display: block; }
+    .hbm .ref { position: absolute; left: var(--s4); top: var(--s3); }
+    .plus { right: 12px; top: 12px; }
+    /* Pads along the edge that faces the processor */
+    .hbm::after { content: ''; position: absolute; top: 12%; bottom: 12%; width: 6px; background: repeating-linear-gradient(var(--cu) 0 3px, transparent 3px 8px); }
+    .a::after, .b::after { right: -4px; } .c::after, .d::after { left: -4px; }
+    .bus { background: none; }
+    .bus svg { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+    .bus-c svg, .bus-d svg { transform: scaleX(-1); }
+    .cores { grid-template-columns: repeat(3, 1fr); }
+    .tb { display: block; }
+  }
+  @media (min-width: 1000px) and (max-width: 1179px) { .die { grid-template-columns: 160px 44px minmax(0, 1fr) 44px 160px; } .hbm { padding: var(--s3); } .hbm .ref { left: var(--s3); } }
+  @media (min-width: 1400px) { .die { grid-template-columns: 240px 90px minmax(0, 1fr) 90px 240px; } }
+
+  /* Building the drawing. Only runs once .arm is set, so the finished map is what shows without it. */
+  .arm .die, .arm .hbm, .arm .gpu, .arm .bus, .arm .core, .arm .filters, .arm .gpu-h, .arm .hbm > *, .arm .tb { animation: fadein 0.4s both paused; }
+  .arm.go :is(.die, .hbm, .gpu, .bus, .core, .filters, .gpu-h, .hbm > *, .tb) { animation-play-state: running; }
+  .arm .die { animation-name: sheet; animation-duration: 0.6s; }
+  .arm .gpu { animation-name: outline; animation-duration: 0.5s; animation-delay: 0.5s; }
+  .arm .hbm { --from: 70px; animation-name: place; animation-duration: 0.5s; }
+  .arm :is(.c, .d) { --from: -70px; }
+  .arm .a { animation-delay: 1s; } .arm .b { animation-delay: 1.25s; } .arm .c { animation-delay: 1.5s; } .arm .d { animation-delay: 1.75s; }
+  .arm .bus { animation-name: route; animation-duration: 0.8s; animation-delay: 2.1s; }
+  .arm :is(.bus-c, .bus-d) { animation-name: route-back; }
+  .arm .hbm > * { animation-delay: 2.7s; }
+  .arm :is(.gpu-h, .filters) { animation-delay: 2.8s; }
+  .arm .tb { animation-delay: 3.6s; }
+  .arm .core { animation-name: outline; animation-duration: 0.35s; animation-delay: calc(2.9s + var(--i, 0) * 0.13s); }
+  .core:nth-child(2) { --i: 1; } .core:nth-child(3) { --i: 2; } .core:nth-child(4) { --i: 3; } .core:nth-child(5) { --i: 4; } .core:nth-child(6) { --i: 5; }
+  @keyframes fadein { from { opacity: 0; } }
+  @keyframes sheet { from { clip-path: inset(0 100% 100% 0); } to { clip-path: inset(0); } }
+  @keyframes outline { from { clip-path: inset(0 100% 100% 0); opacity: 0.4; } to { clip-path: inset(0); opacity: 1; } }
+  @keyframes place { from { opacity: 0; transform: translateX(var(--from)); } }
+  @keyframes route { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+  @keyframes route-back { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+  .go .cross { display: block; position: absolute; inset: 0; pointer-events: none; animation: cross 3.9s both; }
+  .cross i { position: absolute; left: 0; top: 0; background: var(--cu); transition: transform 0.24s cubic-bezier(.2,.8,.2,1); }
+  .cross i:first-child { width: 1px; height: 100%; } .cross i:last-child { width: 100%; height: 1px; }
+  @keyframes cross { 0%, 90% { opacity: 0.9; } 100% { opacity: 0; } }
+
+  /* Detail windows */
+  :global(html:has(dialog[open])) { overflow: hidden; }
+  .pts { margin: 0; padding-left: 1.1em; display: grid; gap: var(--s2); color: var(--text-muted); }
+  .details h3 { font-size: var(--fs-base); margin: var(--s5) 0 var(--s2); }
   .more { display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; margin-top: var(--s2); font-weight: 600; }
   .more :global(svg) { width: 16px; height: 16px; }
+  .sk { margin: 0; }
   .sk > div + div { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--border); }
   .sk dt { font-weight: 650; color: var(--heading); margin-bottom: var(--s1); }
   .sk dd { margin: 0; }
-  @media (min-width: 700px) {
-    .die { grid-template-columns: 1fr 1fr; grid-template-areas: 'a b' 'g g' 'c d'; }
-    .a { grid-area: a; } .b { grid-area: b; } .gpu { grid-area: g; } .c { grid-area: c; } .d { grid-area: d; }
-  }
-  @media (min-width: 1100px) {
-    .map { padding-inline: var(--s5); }
-    .die { grid-template-columns: minmax(0, 262px) minmax(0, 1fr) minmax(0, 262px); grid-template-rows: 1fr 1fr; grid-template-areas: 'a g c' 'b g d'; }
-    .hbm { position: sticky; top: calc(var(--header-h) + var(--s4)); }
-    /* Joined together at first, then the memory stacks move out to their places */
-    .a { transform: translate(calc(var(--j) * 24px), calc(var(--j) * 12px)); }
-    .b { transform: translate(calc(var(--j) * 24px), calc(var(--j) * -12px)); }
-    .c { transform: translate(calc(var(--j) * -24px), calc(var(--j) * 12px)); }
-    .d { transform: translate(calc(var(--j) * -24px), calc(var(--j) * -12px)); }
-  }
-  @media (min-width: 1400px) { .die { grid-template-columns: 310px minmax(0, 1fr) 310px; } }
+  .details :global(.shot) { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); }
+  .details :global(.shot.contain) { object-fit: contain; }
+  .st { margin: var(--s4) 0 var(--s2); }
+  .soft { margin: var(--s4) 0; }
+  .copied { font-size: var(--fs-sm); color: var(--teal); font-weight: 600; }
 
   .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; margin: 0; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
   .stat { padding: var(--s4); display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--s1); background: var(--surface); }
@@ -285,23 +455,14 @@ const jsonLd = {
   .stat dd { margin: 0; color: var(--heading); font: 600 1.6rem/1.1 var(--font-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .u { color: var(--teal); margin-left: 2px; }
 
-  .small { font-size: var(--fs-sm); margin: 0 0 var(--s4); }
-  .filters { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s5); }
-  .fchip {
-    display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s4); border-radius: 999px;
-    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); font: 600 var(--fs-sm) var(--font-sans); cursor: pointer;
-  }
-  .fchip:hover { color: var(--text); border-color: var(--accent); }
-  .fchip[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
-  .fchip .n { font: 500 var(--fs-sm) var(--font-sans); opacity: 0.8; }
-  .pgrid { display: grid; gap: var(--s4); }
-  .pgroup { margin-bottom: var(--s6); }
-  .pgroup[hidden] { display: none; }
-  .gh { font-size: var(--fs-lg); margin-bottom: var(--s4); }
-  .pgrid :global(.pcard[hidden]) { display: none; }
+  .filters { display: flex; flex-wrap: wrap; gap: var(--s1); }
+  .fchip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--s3); border: 1px solid #7d9bb8; border-radius: var(--radius); background: #0b2440; color: var(--ink); font: 600 var(--fs-sm) var(--font-sans); cursor: pointer; }
+  .fchip:hover { border-color: #fff; }
+  .fchip:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+  .fchip[aria-pressed='true'] { background: var(--cu); border-color: var(--cu); color: #0b2440; }
 
   .email { display: flex; align-items: center; gap: var(--s1); padding-left: var(--s3); border: 1px solid var(--border-strong); border-radius: var(--radius); margin-bottom: var(--s3); }
-  .email a { flex: 1; display: flex; align-items: center; min-height: 44px; color: var(--text); text-decoration: none; font-size: 0.82rem; font-weight: 600; overflow-wrap: anywhere; }
+  .email a { flex: 1; display: flex; align-items: center; min-height: 44px; color: var(--text); text-decoration: none; font-weight: 600; overflow-wrap: anywhere; }
   .row { display: flex; flex-wrap: wrap; gap: var(--s2); }
   .row .btn { flex: 1 1 auto; }
 

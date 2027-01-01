@@ -35,7 +35,6 @@ const labels = ['Cold plate fins and coolant', 'Cold plate base', 'Thermal inter
     let stack: ReturnType<typeof import('../lib/hero-stack').createStack> | undefined;
     const canvas = root.querySelector('canvas')!;
     const plate = document.getElementById('plate')!;
-    const map = document.getElementById('map')!;
     const pkg = document.getElementById('package')!;
     const clamp = (x: number) => Math.max(0, Math.min(1, x));
     const apply = () => {
@@ -46,9 +45,6 @@ const labels = ['Cold plate fins and coolant', 'Cold plate base', 'Thermal inter
       const p = pinned.matches ? clamp(scrollY / (track.offsetHeight - innerHeight)) : 0;
       stack.set(1 - ramp(0.06, 0.48, p), ramp(0.42, 0.92, p));
       track.style.setProperty('--fade', String(1 - ramp(0.4, 0.62, p)));
-      // The map starts as one block and splits into its sections as it comes up
-      const s = pinned.matches ? ramp(0.35, 0.95, 1 - map.getBoundingClientRect().top / innerHeight) : 1;
-      map.style.setProperty('--join', String(1 - s));
     };
 
     const load = async () => {

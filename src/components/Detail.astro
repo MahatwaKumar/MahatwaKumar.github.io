@@ -1,0 +1,30 @@
+---
+// Detail window for one block of the section map. Opened by any element with data-open="<id>".
+import Icon from './Icon.astro';
+interface Props { id: string; title: string; tag?: string }
+const { id, title, tag } = Astro.props;
+---
+<dialog class="detail" id={id} aria-labelledby={`${id}-t`}>
+  <header>
+    <h2 id={`${id}-t`} tabindex="-1" autofocus>{title}</h2>
+    {tag && <span aria-hidden="true">{tag}</span>}
+    <form method="dialog"><button type="submit" aria-label="Close"><Icon name="x" /></button></form>
+  </header>
+  <div class="body"><slot /></div>
+</dialog>
+
+<style>
+  .detail {
+    width: min(680px, calc(100vw - 2 * var(--s4))); max-height: min(86svh, 860px); padding: 0; overflow: auto; overscroll-behavior: contain;
+    color: var(--text); background: var(--surface); border: 1px solid #5fc4bb; border-radius: var(--radius-lg); box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.7);
+  }
+  .detail::backdrop { background: rgb(6 18 32 / 0.66); }
+  header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s2) var(--s2) var(--s5); background: #12355b; color: #fff; }
+  h2 { flex: 1; margin: 0; font-size: var(--fs-lg); color: #fff; outline: none; }
+  header span { font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+  form { margin: 0; }
+  button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--radius); background: none; color: #fff; cursor: pointer; }
+  button:hover { background: rgb(255 255 255 / 0.14); }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: -4px; }
+  .body { padding: var(--s5); }
+</style>
