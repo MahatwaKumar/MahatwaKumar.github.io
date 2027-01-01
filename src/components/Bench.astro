@@ -87,7 +87,7 @@ const spots = layout.spots as Record<string, { x: number; y: number; w: number; 
   .frame > img, .frame > video { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
   .shot, .frame > video, .live { visibility: hidden; }
   .frame > video { transition: opacity 0.28s linear; pointer-events: none; }
-  .live { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: 800px; height: 450px; pointer-events: none; }
+  .live { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: 800px; height: 450px; max-width: none; pointer-events: none; }
   .live.on { visibility: visible; }
   .spots a { position: absolute; display: block; pointer-events: none; }
   .spots .hit { position: absolute; inset: 0; pointer-events: auto; cursor: pointer; }
