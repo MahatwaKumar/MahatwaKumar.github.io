@@ -4,6 +4,7 @@
 import { Image, getImage } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import Icon from './Icon.astro';
+import ResultGraphic from './ResultGraphic.astro';
 import { site, githubUrl } from '../lib/site';
 import lid from '../assets/home/panel-lid.webp';
 import hbm from '../assets/home/panel-hbm.webp';
@@ -21,8 +22,16 @@ const scenes: Record<string, { kind: string; image: ImageMetadata; model?: strin
   'iris-claw': { kind: 'model', image: arm, model: '/models/iris-claw.glb' },
   'gesture-exosuit': { kind: 'model', image: exosuit, model: '/models/gesture-exosuit.glb' },
 };
+// Names of the parts that the lines point to, in the order the world gives their positions
+const parts: Record<string, string[]> = {
+  'microchannel-package-lid': ['Fins cut into the copper lid', 'Two processor dies', 'Eight memory stacks'],
+  'hbm-memory-temperatures': ['Inlet-side memory, cooler', 'Outlet-side memory, hotter', 'Processor'],
+  'ev-battery-cold-plate': ['Aluminium blocks standing in for cells', 'Aluminium sheet', '338 pins in the coolant'],
+  'iris-claw': ['Tendon-driven claw', 'Arm links', 'Base'],
+  'gesture-exosuit': ['Ear pod', 'Elbow brace', 'Hip pack'],
+};
 const shown = projects.filter((p) => scenes[p.data.slug]);
-const panels = await Promise.all(shown.map(async (p) => { const s = scenes[p.data.slug]; return { kind: s.kind, model: s.model, image: (await getImage({ src: s.image, width: 1024, format: 'webp' })).src, open: `p-${p.data.slug}` }; }));
+const panels = await Promise.all(shown.map(async (p) => { const s = scenes[p.data.slug]; return { kind: s.kind, model: s.model, image: (await getImage({ src: s.image, width: 1024, format: 'webp' })).src, open: `p-${p.data.slug}`, href: `/projects/${p.data.slug}/` }; }));
 const name = (p: CollectionEntry<'projects'>) => p.data.shortTitle ?? p.data.title;
 const rail = [
   { id: 'start', label: 'Start' }, { id: 'about', label: 'What I do' },
@@ -31,7 +40,7 @@ const rail = [
 ];
 ---
 <div class="world" id="world" data-panels={JSON.stringify(panels)}>
-  <div class="under" aria-hidden="true"><div class="view"><canvas></canvas><div class="shade"></div></div></div>
+  <div class="under" aria-hidden="true"><div class="view"><canvas></canvas><div class="shade"></div><svg class="lines"></svg></div></div>
 
   <section class="ch first">
     <span class="mark" id="start"></span>
@@ -40,8 +49,8 @@ const rail = [
       <p class="aim">Class of 2028, looking for internships in thermal engineering and electronics cooling.</p>
       <div class="acts">
         <a class="btn btn-primary" href="#projects">View projects</a>
-        <a class="btn" href="#play">Try the cooling game</a>
-        <span class="links"><a href="/resume.pdf">Resume</a> <a href="#contact">Contact</a></span>
+        <a class="btn" href="#contact">Contact</a>
+        <span class="links"><a href="/resume.pdf">Resume</a></span>
       </div>
       <Image class="flat top" src={stack} alt="" widths={[520, 1040]} sizes="(min-width: 760px) 728px, 92vw" loading="lazy" />
       <p class="tiny">The 3D scene is an illustration of a cooled chip package, not to scale.</p>
@@ -53,25 +62,26 @@ const rail = [
     <div class="pin"><div class="copy">
       <h2 id="do-h">What I do</h2>
       <p>I get heat out of things that make a lot of it in a small space.</p>
-      <dl class="nums">{stats.map((s) => <div><dt>{s.label}</dt><dd>{s.value}<small>{s.unit}</small></dd></div>)}</dl>
+      <dl class="nums">{stats.map((s) => <div><dt>{s.label}</dt><dd><b data-count>{s.value}</b><small>{s.unit}</small></dd></div>)}</dl>
+      <ul class="parts" aria-label="Labelled in the 3D scene"><li>Processor and memory</li><li>Circuit board</li><li>Finned copper plate</li></ul>
       <div class="acts"><button type="button" class="btn" data-open="about-detail" aria-haspopup="dialog">More about my work</button></div>
     </div></div>
   </section>
 
   {shown.map((p, i) => (
-    <section class="ch" aria-labelledby={`h-${p.data.slug}`}>
+    <section class:list={['ch', { deep: i === 2 }]} aria-labelledby={`h-${p.data.slug}`}>
       <span class="mark" id={i ? `s-${p.data.slug}` : 'projects'}></span>
       <div class="pin"><div class="copy">
         <p class="count">Project {i + 1} of {shown.length}</p>
         <h2 id={`h-${p.data.slug}`}>{name(p)}</h2>
         <Image class="flat" src={scenes[p.data.slug].image} alt="" widths={[480, 1024]} sizes="(min-width: 700px) 560px, 92vw" loading="lazy" />
-        <p data-pagefind-ignore>{p.data.cardSummary}</p>
-        <dl class="nums" data-pagefind-ignore>
-          {p.data.keyResults.slice(0, 2).map((k) => <div><dt>{k.label}{k.qualifier && <em>{k.qualifier}</em>}</dt><dd>{k.value}{k.unit && <small>{k.unit}</small>}</dd></div>)}
-        </dl>
+        <p class="sum" data-pagefind-ignore>{p.data.cardSummary}</p>
+        <ResultGraphic slug={p.data.slug} />
+        <ul class="parts" aria-label="Labelled in the 3D scene">{parts[p.data.slug].map((x) => <li>{x}</li>)}</ul>
         <div class="acts">
           <a class="btn btn-primary" href={`/projects/${p.data.slug}/`}>Read the full project</a>
           <button type="button" class="btn" data-open={`p-${p.data.slug}`} aria-haspopup="dialog">Quick look</button>
+          <button type="button" class="btn apart" data-apart={i} aria-pressed="false">Take it apart</button>
         </div>
       </div></div>
     </section>
@@ -112,6 +122,36 @@ const rail = [
 </div>
 
 <script>
+  import { navigate } from 'astro:transitions/client';
+
+  // Headings rise in line by line: each word goes in its own box, numbered by the line it lands on
+  function splitLines(copies: HTMLElement[]) {
+    for (const h of copies.flatMap((c) => [...c.querySelectorAll<HTMLElement>('h1, h2')])) {
+      const walk = (n: Node) => {
+        for (const c of [...n.childNodes]) {
+          if (c.nodeType !== 3) { walk(c); continue; }
+          c.replaceWith(...c.textContent!.split(/(\s+)/).filter(Boolean).map((w) => { if (!w.trim()) return ' '; const o = document.createElement('span'), i = document.createElement('span'); o.className = 'w'; i.textContent = w; o.append(i); return o; }));
+        }
+      };
+      walk(h);
+      let line = -1, top = -1e9;
+      const words = [...h.querySelectorAll<HTMLElement>('.w')], tops = words.map((w) => w.offsetTop);
+      words.forEach((w, i) => { if (tops[i] > top + 4) { line++; top = tops[i]; } w.style.setProperty('--i', String(line)); });
+    }
+  }
+  // Results count up to their value
+  function count(box: HTMLElement) {
+    box.querySelectorAll<HTMLElement>('[data-count]').forEach((e) => {
+      const text = (e.dataset.count ||= e.textContent!.trim()), end = Number(text.replace(/,/g, '')), places = (text.split('.')[1] ?? '').length, t0 = performance.now();
+      const run = (t: number) => {
+        const k = Math.min(1, Math.max(0, (t - t0 - 250) / 1000)), v = end * (1 - (1 - k) ** 3);
+        e.textContent = k === 1 ? text : v.toLocaleString('en-US', { minimumFractionDigits: places, maximumFractionDigits: places });
+        if (k < 1 && e.isConnected) requestAnimationFrame(run);
+      };
+      requestAnimationFrame(run);
+    });
+  }
+
   function init() {
     const root = document.getElementById('world');
     if (!root || root.dataset.on) return;
@@ -125,6 +165,8 @@ const rail = [
     let world: Awaited<ReturnType<typeof import('../lib/world/world').createWorld>> | undefined;
     let mids: number[] = [], raf = 0, last = 0, seen = true, current = -1;
 
+    const shade: number[] = [], rail = root.querySelector<HTMLElement>('.rail')!;
+    splitLines(copies);
     // Scroll position as a section number, resting a little at each stop
     const measure = () => { const top = root.offsetTop, vh = innerHeight; mids = sections.map((s, i) => (i ? top + s.offsetTop + (s.offsetHeight - vh) / 2 : 0)); };
     const scroll = (now = false) => {
@@ -134,19 +176,53 @@ const rail = [
       world?.set(i + smooth(0.1, 0.9, q - i), now);
       copies.forEach((c, k) => {
         const d = q - k, o = 1 - smooth(0.16, 0.4, Math.abs(d));
-        c.style.opacity = o.toFixed(3); c.style.transform = `translateY(${(-d * 70).toFixed(1)}px)`; c.style.pointerEvents = o < 0.5 ? 'none' : '';
+        if (o === 0 && shade[k] === 0) return; // already out of view
+        shade[k] = o; c.style.opacity = o.toFixed(3); c.style.setProperty('--dy', `${(-d * 70).toFixed(1)}px`); c.style.pointerEvents = o < 0.5 ? 'none' : '';
+        c.classList.toggle('away', o === 0);
+        if (o > 0.25 && !c.classList.contains('in')) { c.classList.add('in'); count(c); } else if (o === 0) c.classList.remove('in');
       });
+      rail.style.setProperty('--p', (q / (sections.length - 1)).toFixed(4));
       root.classList.toggle('past', scrollY > root.offsetTop + root.offsetHeight - innerHeight * 0.7);
       const n = Math.round(q);
-      if (n !== current) { current = n; links.forEach((a, k) => (k === n ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))); }
+      if (n !== current) { root.querySelectorAll<HTMLElement>('[data-apart][aria-pressed="true"]').forEach((b) => { b.setAttribute('aria-pressed', 'false'); b.textContent = 'Take it apart'; }); current = n; links.forEach((a, k) => (k === n ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))); }
     };
 
+    // The card leans a little towards the cursor, and its light edge follows it
+    const mouse = { x: 0, y: 0, rx: 0, ry: 0 };
+    const tilt = (ms: number) => {
+      const k = 1 - Math.exp(-ms / 140); mouse.rx += (mouse.y * 1.8 - mouse.rx) * k; mouse.ry += (mouse.x * 2.6 - mouse.ry) * k;
+      const c = copies[current]; if (!c || Math.abs(mouse.y * 1.8 - mouse.rx) + Math.abs(mouse.x * 2.6 - mouse.ry) < 0.02) return;
+      c.style.setProperty('--rx', `${mouse.rx.toFixed(2)}deg`); c.style.setProperty('--ry', `${mouse.ry.toFixed(2)}deg`);
+    };
+
+    // Lines from the part names on the card to the parts in the scene
+    const svg = root.querySelector<SVGSVGElement>('.lines')!, NS = 'http://www.w3.org/2000/svg';
+    const marks = [0, 1, 2].map(() => { const g = document.createElementNS(NS, 'g'), l = document.createElementNS(NS, 'path'), a = document.createElementNS(NS, 'circle'), b = document.createElementNS(NS, 'circle'); a.setAttribute('r', '3.5'); b.setAttribute('r', '9'); b.setAttribute('class', 'ring'); l.setAttribute('pathLength', '1'); g.append(l, a, b); svg.append(g); return { g, l, a, b }; });
+    let drawn = 0, drawnAt = -1;
+    const draw = () => {
+      const c = copies[current], names = c ? [...c.querySelectorAll<HTMLElement>('.parts li')] : [], clear = names.length && names[0].offsetWidth ? shade[current] : 0;
+      if (drawnAt !== current) { drawn = 0; drawnAt = current; }
+      drawn = clear > 0.9 ? Math.min(1, drawn + 0.02) : Math.max(0, drawn - 0.08);
+      const show = clear ? '' : 'none'; if (svg.style.display !== show) svg.style.display = show;
+      if (!clear) return;
+      svg.style.opacity = clear.toFixed(2);
+      const spots = world!.spots(current), b = view.getBoundingClientRect(), edge = c.getBoundingClientRect().right - b.left;
+      marks.forEach((m, i) => {
+        const p = spots[i], n = names[i]; m.g.style.display = p && n ? '' : 'none'; if (!p || !n) return;
+        const r = n.getBoundingClientRect(), y = r.top + r.height / 2 - b.top, k = Math.max(0, Math.min(1, drawn * 1.6 - i * 0.3)), bend = Math.max(edge + 14, Math.min(p.x - 20, edge + 30 + i * 12));
+        m.l.setAttribute('d', `M${edge.toFixed(1)} ${y.toFixed(1)}H${bend.toFixed(1)}L${p.x.toFixed(1)} ${p.y.toFixed(1)}`); m.l.style.strokeDashoffset = String(1 - k);
+        for (const q of [m.a, m.b]) { q.setAttribute('cx', p.x.toFixed(1)); q.setAttribute('cy', p.y.toFixed(1)); q.style.opacity = k > 0.95 ? '1' : '0'; }
+      });
+    };
+
+    let grip: { x: number; y: number; t: number; far: number } | null = null, dragged = false;
     let slow = 0, frames = 0, governing = true;
     const frame = (t: number) => {
       raf = requestAnimationFrame(frame);
       const ms = t - last; last = t;
       world!.step(Math.min(ms / 1000, 1 / 30));
-      root.style.cursor = world!.hovered >= 0 ? 'pointer' : '';
+      const hand = grip ? 'grabbing' : world!.hovered >= 0 ? 'grab' : ''; if (root.style.cursor !== hand) root.style.cursor = hand;
+      tilt(Math.min(ms, 50)); draw();
       if (governing && ms < 250 && ++frames > 50) { slow += ms; if (frames === 110) { if (slow / 60 > 25) governing = world!.ease(); frames = 0; slow = 0; } }
     };
     const run = () => {
@@ -159,7 +235,7 @@ const rail = [
     const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); });
     const ro = new ResizeObserver(() => { if (!world) return; measure(); world.size(); scroll(true); });
 
-    const plain = () => { root.classList.remove('live', 'shown'); document.documentElement.classList.remove('has-world'); copies.forEach((c) => c.removeAttribute('style')); };
+    const plain = () => { root.classList.remove('live', 'shown', 'going'); document.documentElement.classList.remove('has-world'); copies.forEach((c) => { c.removeAttribute('style'); c.classList.remove('away'); }); };
     const place = () => { const a = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null; if (a && scrollY < 2) a.scrollIntoView({ behavior: 'instant' }); };
     if (!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })) return;
     root.classList.add('live'); document.documentElement.classList.add('has-world');
@@ -179,13 +255,40 @@ const rail = [
       measure();
       if (scrollY > innerHeight) world.form(1);
       scroll(true); io.observe(root); ro.observe(view); run();
-      addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const b = view.getBoundingClientRect(); world?.move(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2, e.clientY < b.bottom); }, on);
+      addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const b = view.getBoundingClientRect(); mouse.x = ((e.clientX - b.left) / b.width) * 2 - 1; mouse.y = ((e.clientY - b.top) / b.height) * 2 - 1; world?.move(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2, e.clientY < b.bottom); }, on);
       document.addEventListener('visibilitychange', run, on);
       canvas.addEventListener('webglcontextlost', () => { stop(); plain(); }, on);
+      const free = (e: Event) => !(e.target as Element).closest('a, button, .copy');
+      // Drag a part to turn it; a click without dragging opens the quick look
+      root.addEventListener('pointerdown', (e) => {
+        dragged = false; if (!world || e.button || !free(e)) return;
+        const b = view.getBoundingClientRect(), k = current - 2;
+        if (e.pointerType === 'mouse' ? world.hovered < 0 : k < 0 || k >= panels.length || e.clientY - b.top > b.height * 0.55) return;
+        world.hold(k); grip = { x: e.clientX, y: e.clientY, t: e.timeStamp, far: 0 };
+      }, { signal: off.signal });
+      addEventListener('pointermove', (e) => {
+        if (!grip) return;
+        const dx = e.clientX - grip.x, dy = e.clientY - grip.y; grip.far += Math.abs(dx) + Math.abs(dy); if (grip.far > 6) dragged = true;
+        world?.drag(dx, e.pointerType === 'mouse' ? dy : 0, (e.timeStamp - grip.t) / 1000); grip = { x: e.clientX, y: e.clientY, t: e.timeStamp, far: grip.far };
+      }, on);
+      for (const n of ['pointerup', 'pointercancel'] as const) addEventListener(n, () => { grip = null; world?.hold(-1); }, on);
+      root.addEventListener('dragstart', (e) => { if (grip) e.preventDefault(); }, { signal: off.signal });
       root.addEventListener('click', (e) => {
-        if (!world || world.hovered < 0 || (e.target as Element).closest('a, button, .copy')) return;
+        const apart = (e.target as Element).closest<HTMLElement>('[data-apart]');
+        if (apart) { const go = apart.getAttribute('aria-pressed') !== 'true'; apart.setAttribute('aria-pressed', String(go)); apart.textContent = go ? 'Put it together' : 'Take it apart'; world?.explode(Number(apart.dataset.apart), go); return; }
+        if (!world || world.hovered < 0 || dragged || !free(e)) return;
         sections[world.hovered + 2].querySelector<HTMLElement>('[data-open]')?.click();
       }, { signal: off.signal });
+      // Opening a project flies the camera through its panel first
+      document.addEventListener('click', (e) => {
+        const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="/projects/"]'), k = a ? panels.findIndex((p: { href: string }) => p.href === a.getAttribute('href')) : -1;
+        if (!world || k < 0 || current !== k + 2 || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault(); e.stopPropagation();
+        if (root.classList.contains('going')) return;
+        document.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+        root.classList.add('going'); world.enter(k);
+        setTimeout(() => navigate(a!.getAttribute('href')!), 820);
+      }, { signal: off.signal, capture: true });
       // Keyboard: bring a section into view when something in it gets focus
       root.addEventListener('focusin', (e) => {
         const k = sections.findIndex((s) => s.contains(e.target as Node));
@@ -209,14 +312,16 @@ const rail = [
     --ok: #6fd69c; --ok-bg: #10281b; --warn: #ffc069; --warn-bg: #33230e; --info: #63d6d8; --info-bg: #0e2b30;
     --shadow-sm: none; --shadow: 0 8px 24px -8px rgb(0 0 0 / 0.7); --shadow-lg: 0 20px 40px -12px rgb(0 0 0 / 0.8);
   }
-  :root:has(.world) .theme-toggle { display: none; }
+  :root:has(.world) .theme-toggle, .has-world .to-top { display: none; }
   :root:has(.world) .site-header.site-header { background: linear-gradient(rgb(4 7 12 / 0.92), rgb(4 7 12 / 0.8) 68%, rgb(4 7 12 / 0)); border-bottom: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
   :root:has(.world) .site-header .search-trigger.search-trigger { background: rgb(12 22 34 / 0.6); border-color: var(--border-strong); }
   :root:has(.world):not(.has-world) .site-header.site-header { background: #04070c; }
 </style>
 <style>
   .world { position: relative; }
-  .view, .rail { display: none; }
+  .view, .rail, .parts, .apart { display: none; }
+  .w { display: inline-block; overflow: clip; overflow-clip-margin: 0.14em; vertical-align: bottom; }
+  .w > span { display: inline-block; }
   .copy :global(.top) { margin: var(--s5) 0 0; }
   .ch { padding: var(--s7) var(--s4); max-width: 760px; margin-inline: auto; }
   h1 { font-size: clamp(1.6rem, 1.1rem + 1.7vw, 2.45rem); line-height: 1.22; margin-bottom: var(--s4); text-wrap: pretty; }
@@ -234,8 +339,8 @@ const rail = [
   .nums { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4) var(--s5); margin: 0 0 var(--s5); }
   .nums > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
   .nums dt { font-size: var(--fs-xs); line-height: 1.4; color: #c3d0dc; }
-  .nums em { display: block; font-style: normal; font-weight: 600; color: var(--teal); }
   .nums dd { margin: 0; font-size: 1.75rem; font-weight: 640; line-height: 1.2; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .nums b { font-weight: inherit; }
   .nums small { margin-left: 4px; font-size: 1rem; color: var(--accent); letter-spacing: 0; }
   .copy :global(.flat) { width: 100%; height: auto; border-radius: var(--radius-lg); margin-bottom: var(--s4); }
   .email { display: flex; align-items: center; max-width: 340px; padding-left: var(--s4); margin-bottom: var(--s4); border: 1px solid var(--border-strong); border-radius: var(--radius); background: rgb(12 22 34 / 0.72); }
@@ -248,37 +353,81 @@ const rail = [
   .view canvas { opacity: 0; transition: opacity 1s; }
   .shown .view canvas { opacity: 1; }
   .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(3 6 10 / 0.84), rgb(3 6 10 / 0.66) 30%, transparent 56%); }
+  .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(3 6 10 / 0.62), rgb(3 6 10 / 0.36) 34%, transparent 54%); }
   .live .ch { position: relative; max-width: none; margin: 0; padding: 0; height: 165svh; }
   .live .first { height: 130svh; }
+  .live .deep { margin-top: 130svh; } /* room to fly through the channel */
+  .live .ch { touch-action: pan-y; }
   .mark { position: absolute; top: calc((165svh - 100svh) / 2); scroll-margin-top: 0; }
   .first .mark { top: 0; }
   .world:not(.live) .mark { position: static; display: block; scroll-margin-top: 0; }
   .live .pin { position: sticky; top: 0; height: 100svh; display: grid; align-content: center; padding: var(--header-h) clamp(1.25rem, 5vw, 5.5rem) var(--s5); overflow: clip; pointer-events: none; }
-  .live .copy { width: min(430px, 40vw); pointer-events: auto; will-change: opacity, transform; }
-  .live .first .copy { width: min(520px, 46vw); }
+  .live .copy {
+    --dy: 0px; --rx: 0deg; --ry: 0deg;
+    position: relative; width: min(452px, 41vw); padding: var(--s5) var(--s5) calc(var(--s5) + 2px); pointer-events: auto; will-change: opacity, transform;
+    transform: perspective(1200px) translateY(var(--dy)) rotateX(var(--rx)) rotateY(var(--ry));
+    border-radius: 14px; background: linear-gradient(155deg, rgb(20 36 52 / 0.62), rgb(6 12 20 / 0.72)); backdrop-filter: blur(16px) saturate(1.35);
+    box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.1);
+  }
+  .live .away { backdrop-filter: none; }
+  .live .copy::after { /* light catching the glass edge */
+    content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+    background: linear-gradient(calc(135deg + var(--ry) * 14), rgb(150 225 255 / 0.75), rgb(150 200 255 / 0.12) 32%, rgb(150 200 255 / 0.08) 62%, rgb(255 160 105 / 0.7));
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  .live .first .copy { width: min(540px, 46vw); }
+  .live .w > span { transform: translateY(110%); }
+  .live .in .w > span { transform: none; transition: transform 0.75s cubic-bezier(.2,.8,.2,1) calc(var(--i) * 90ms); }
+  .going .copy, .going .rail, .going .lines { opacity: 0 !important; transition: opacity 0.3s; }
+
+  .live .parts { display: grid; gap: 2px; list-style: none; margin: 0 calc(-1 * var(--s5)) var(--s4) 0; padding: 0; font-size: var(--fs-sm); font-weight: 600; color: #e6eef4; }
+  .parts li { display: flex; align-items: center; gap: var(--s3); min-height: 24px; }
+  .parts li::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgb(140 220 235 / 0.15), rgb(140 220 235 / 0.8)); }
+  .live .apart { display: inline-flex; }
+  .live .copy .acts { gap: var(--s2); }
+  .live .copy .btn { padding-inline: 13px; }
+  .lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .lines :global(path) { fill: none; stroke: #8fdfee; stroke-width: 1.1; stroke-dasharray: 1; }
+  .lines :global(circle) { fill: #fff; transition: opacity 0.3s; }
+  .lines :global(.ring) { fill: none; stroke: #ff9a5e; stroke-width: 1.6; }
+
   .live :global(.flat) { display: none; }
 
-  .live .rail { display: block; position: fixed; right: var(--s4); top: 50%; z-index: 4; transform: translateY(-50%); }
+  /* Coolant line: fills from cold to hot as you go down */
+  .live .rail { display: block; position: fixed; left: 22px; top: 50%; z-index: 4; height: min(56vh, 460px); transform: translateY(-50%); }
   .live.past .rail { visibility: hidden; }
-  .rail ul { list-style: none; margin: 0; padding: 0; }
-  .rail a { position: relative; display: flex; align-items: center; justify-content: flex-end; width: 32px; height: 32px; margin-left: auto; color: #fff; text-decoration: none; }
-  .rail a::after { content: ''; width: 14px; height: 2px; background: #a9bccb; transition: width 0.25s, background 0.25s; }
-  .rail a[aria-current]::after { width: 28px; background: var(--accent); }
-  .rail span { position: absolute; right: 40px; padding: 4px 10px; border-radius: var(--radius-sm); background: rgb(6 12 19 / 0.9); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .rail::before, .rail::after { content: ''; position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; border-radius: 3px; }
+  .rail::before { background: rgb(160 205 230 / 0.16); box-shadow: inset 0 0 0 1px rgb(190 230 255 / 0.3); }
+  .rail::after { background: linear-gradient(#25b8ff, #8a4dff 50%, #ff7a2a); clip-path: inset(0 0 calc(100% - var(--p, 0) * 100%) 0 round 3px); }
+  .rail ul { position: relative; z-index: 1; height: 100%; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: space-between; }
+  .rail li { height: 0; display: flex; align-items: center; }
+  .rail a { position: relative; flex: none; width: 32px; height: 32px; margin-left: -16px; display: grid; place-items: center; color: #fff; text-decoration: none; }
+  .rail a::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #0a1420; box-shadow: 0 0 0 1.5px #a9c6d8; transition: transform 0.25s, background 0.25s; }
+  .rail a[aria-current]::after { transform: scale(1.5); background: #fff; }
+  .rail span { position: absolute; left: 34px; padding: 4px 10px; border-radius: var(--radius-sm); background: rgb(6 12 19 / 0.95); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
   .rail a:hover span, .rail a:focus-visible span { opacity: 1; }
 
+  @media (max-height: 740px) and (min-width: 900px) {
+    .live h2 { font-size: 1.85rem; }
+    .live .sum { display: none; }
+    .live .nums { gap: var(--s3) var(--s4); margin-bottom: var(--s4); }
+    .live .nums dd { font-size: 1.4rem; }
+  }
   @media (min-width: 900px) and (max-width: 1279px) {
-    .shade { background: linear-gradient(90deg, rgb(3 6 10 / 0.88), rgb(3 6 10 / 0.84) 42%, transparent 62%); }
+    .shade { background: linear-gradient(90deg, rgb(3 6 10 / 0.7), rgb(3 6 10 / 0.5) 42%, transparent 60%); }
   }
   @media (max-width: 899px), (max-aspect-ratio: 1 / 1) {
     /* The dark backing follows the text, however tall it is */
     .shade { background: linear-gradient(transparent 60%, rgb(3 6 10 / 0.6)); }
-    .live .copy { position: relative; }
-    .live .copy::before { content: ''; position: absolute; z-index: -1; inset: -72px -100vw calc(-1 * var(--s5)); background: linear-gradient(transparent, rgb(3 6 10 / 0.8) 84px, rgb(3 6 10 / 0.9)); }
-    .live .pin { align-content: end; padding: var(--header-h) var(--s5) var(--s5); }
+    .live .copy { padding: var(--s4); background: linear-gradient(165deg, rgb(16 30 44 / 0.8), rgb(5 10 17 / 0.86)); backdrop-filter: blur(8px); }
+    .live .parts, .lines { display: none; }
+    .live .copy .btn { padding-inline: 9px; font-size: 0.8rem; gap: 6px; }
+    .live .pin { align-content: end; padding: var(--header-h) var(--s3) var(--s3); }
     .live .copy, .live .first .copy { width: min(560px, 100%); }
-    .live .rail { display: none; }
+    .live .rail { left: 0; top: var(--header-h); height: 3px; width: 100%; transform: none; }
+    .rail ul { display: none; }
+    .rail::before, .rail::after { left: 0; width: 100%; border-radius: 0; box-shadow: none; }
+    .rail::after { background: linear-gradient(90deg, #25b8ff, #8a4dff 50%, #ff7a2a); clip-path: inset(0 calc(100% - var(--p, 0) * 100%) 0 0); }
     .live h1 { font-size: clamp(1.25rem, 1rem + 1.6vw, 1.9rem); }
     .live h2 { font-size: 1.6rem; }
     .live .copy p { font-size: 0.97rem; line-height: 1.5; margin-bottom: var(--s3); }
@@ -294,8 +443,10 @@ const rail = [
   }
   /* Phones held sideways: text on the left, scene on the right */
   @media (max-height: 500px) and (orientation: landscape) {
-    .live .copy, .live .first .copy { width: 56vw; }
-    .live .copy::before { inset: -100vh -8vw -100vh -100vw; background: linear-gradient(90deg, rgb(3 6 10 / 0.9) 88%, transparent); }
+    .live .copy, .live .first .copy { width: 56vw; padding: var(--s3) var(--s4); }
+    .live .sum { display: none; }
+    .live .copy :global(.g) { margin-bottom: var(--s2); }
+    .live .copy .count { margin-bottom: 0; }
     .live h1 { font-size: 1.15rem; }
     .live h2 { font-size: 1.3rem; margin-bottom: var(--s2); }
     .live .nums dd { font-size: 1.1rem; }

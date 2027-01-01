@@ -1,0 +1,62 @@
+---
+// One small drawing per project, made from its own published results
+interface Bar { name: string; value: number; text?: string; unit: string; of?: number; lead?: boolean }
+interface Group { title: string; tag: string; max: number; bars: Bar[] }
+interface Props { slug: string }
+const groups: Record<string, Group[]> = {
+  'microchannel-package-lid': [{ title: 'Peak temperature rise at the lid, 25% propylene glycol', tag: 'simulated', max: 40.9, bars: [{ name: 'Standard cold plate', value: 40.9, unit: 'K' }, { name: 'Fins cut into the lid', value: 35.2, unit: 'K', lead: true }] }],
+  'hbm-memory-temperatures': [{ title: 'How much hotter the outlet-side memory runs', tag: 'simulated', max: 19.1, bars: [{ name: 'At 1.5 L/min', value: 10.3, unit: '°C', lead: true }, { name: 'At 0.75 L/min', value: 19.1, unit: '°C' }] }],
+  'ev-battery-cold-plate': [
+    { title: 'Pressure drop', tag: 'simulated', max: 4041, bars: [{ name: 'Serpentine', value: 4041, text: '4,041', unit: 'Pa' }, { name: 'Pin-fin', value: 152, unit: 'Pa', lead: true }] },
+    { title: 'Peak cell rise above the inlet', tag: 'simulated', max: 4.4, bars: [{ name: 'Serpentine', value: 4.27, unit: 'K' }, { name: 'Pin-fin', value: 4.4, text: '4.40', unit: 'K', lead: true }] },
+  ],
+  'gesture-exosuit': [
+    { title: 'Peak elbow torque, large adult', tag: 'predicted', max: 8, bars: [{ name: 'Of 8 N·m', value: 6.34, unit: 'N·m', lead: true }] },
+    { title: 'Actuator rod force at rating', tag: 'predicted', max: 1500, bars: [{ name: 'Of 1,500 N', value: 912, unit: 'N', lead: true }] },
+  ],
+};
+const { slug } = Astro.props;
+const mine = groups[slug];
+---
+{slug === 'iris-claw' && (
+  <div class="g" data-pagefind-ignore>
+    <p class="t">Camera-guided pick and carry in Isaac Sim <em>simulated</em></p>
+    <div class="picks">
+      <svg viewBox="0 0 300 42" aria-hidden="true">{Array.from({ length: 60 }, (_, i) => <circle class:list={['dot', { miss: i >= 58 }]} style={`--i:${i}`} cx={(i % 20) * 15 + 7} cy={Math.floor(i / 20) * 15 + 6} r="4.6" />)}</svg>
+      <p class="v"><b data-count>58</b><small>of 60 picks</small></p>
+    </div>
+  </div>
+)}
+{mine?.map((g) => (
+  <div class="g" data-pagefind-ignore>
+    <p class="t">{g.title} <em>{g.tag}</em></p>
+    <ul>{g.bars.map((b, i) => (
+      <li class:list={{ hi: b.lead }}>
+        <span class="n">{b.name}</span>
+        <span class="track" aria-hidden="true"><i style={`--w:${(b.value / g.max).toFixed(4)};--i:${i}`}></i></span>
+        <span class="v"><b data-count>{b.text ?? b.value}</b><small>{b.unit}</small></span>
+      </li>
+    ))}</ul>
+  </div>
+))}
+
+<style>
+  .g { margin: 0 0 var(--s4); }
+  .g .t { margin: 0 0 var(--s2); font-size: var(--fs-xs); line-height: 1.4; color: #c9d6e1; }
+  .t em { font-style: normal; font-weight: 600; color: var(--teal); white-space: nowrap; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  li { display: grid; grid-template-columns: 8.6em 1fr 5.2em; align-items: center; gap: var(--s3); font-size: var(--fs-xs); color: #d5e0e9; }
+  .track { height: 10px; border-radius: 5px; background: rgb(150 190 220 / 0.14); overflow: hidden; }
+  .track i { display: block; height: 100%; border-radius: 5px; width: calc(var(--w) * 100%); background: #7d93a8; transform-origin: left; }
+  .hi .track i { background: linear-gradient(90deg, #ff7a35, #ffb27a); }
+  .v { margin: 0; white-space: nowrap; text-align: right; }
+  .v b { font-size: 1.05rem; font-weight: 650; font-variant-numeric: tabular-nums; color: #fff; }
+  .v small { margin-left: 3px; font-size: 0.78rem; color: #c9d6e1; }
+  .picks { display: grid; grid-template-columns: 1fr auto; gap: var(--s4); align-items: center; }
+  .picks .v { display: grid; text-align: left; } .picks .v b { font-size: 1.7rem; line-height: 1.1; } .picks .v small { margin: 0; }
+  .dot { fill: #ff8f4d; } .miss { fill: none; stroke: #8ea3b6; stroke-width: 1.5; }
+  :global(.live) .track i { transform: scaleX(0); }
+  :global(.live .in) .track i { transform: none; transition: transform 1.1s cubic-bezier(.2,.8,.2,1) calc(0.35s + var(--i) * 0.15s); }
+  :global(.live) .dot { opacity: 0; }
+  :global(.live .in) .dot { opacity: 1; transition: opacity 0.2s calc(0.3s + var(--i) * 16ms); }
+</style>

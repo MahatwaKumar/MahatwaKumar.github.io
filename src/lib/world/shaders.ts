@@ -75,13 +75,14 @@ export const flowVertex = /* glsl */ `
   varying vec2 vUv; varying vec3 vN, vV, vP;
   void main() { vUv = uv; vP = position; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`;
 export const flowFragment = /* glsl */ `
-  uniform float uTime, uGlass; varying vec2 vUv; varying vec3 vN, vV, vP; ${noise}
+  uniform float uTime, uGlass, uScan, uRep; varying vec2 vUv; varying vec3 vN, vV, vP; ${noise}
   void main() {
+    if (vP.y < uScan) discard;
     float t = vUv.x, e = 1.0 - abs(dot(normalize(vN), normalize(vV)));
     vec3 cold = vec3(0.05, 0.55, 1.0), mid = vec3(0.45, 0.18, 1.0), hot = vec3(1.0, 0.3, 0.05);
     vec3 c = t < 0.5 ? mix(cold, mid, smoothstep(0.1, 0.5, t)) : mix(mid, hot, smoothstep(0.5, 0.85, t));
     if (uGlass > 0.5) { float rim = pow(e, 2.6); gl_FragColor = vec4(mix(vec3(0.5, 0.75, 1.0), c, 0.35) * rim * 0.9, rim); return; }
-    float n = vnoise(vec3(t * 420.0 - uTime * 2.6, vUv.y * 5.0, uTime * 0.4)), pulse = pow(0.5 + 0.5 * sin(t * 150.0 - uTime * 2.4), 12.0);
+    float n = vnoise(vec3(t * 420.0 * uRep - uTime * 2.6, vUv.y * 5.0, uTime * 0.4)), pulse = pow(0.5 + 0.5 * sin(t * 150.0 * uRep - uTime * 2.4), 12.0);
     gl_FragColor = vec4(c * (0.22 + 1.1 * n * n + 2.4 * pulse), 1.0);
   }`;
 
@@ -153,3 +154,18 @@ export const clean = {
     float ok(float x) { return x >= 0.0 && x < 1e6 ? min(x, 7.0) : 0.0; }
     void main() { vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(ok(c.r), ok(c.g), ok(c.b), 1.0); }`,
 };
+
+// Opening: points gather into the shape of the chip, then vanish as the solid parts are scanned in
+export const gatherVertex = /* glsl */ `
+  attribute vec4 aSeed; uniform float uForm, uTime, uSize, uScan; varying vec3 vC; varying float vA;
+  void main() {
+    float f = clamp(uForm * 3.3 - aSeed.w * 0.45, 0.0, 1.0); f = 1.0 - pow(1.0 - f, 3.0);
+    float a = aSeed.x * 6.283 + (1.0 - f) * 5.0, q = 4.0 + aSeed.y * 9.0;
+    vec3 p = mix(vec3(cos(a) * q, position.y + (aSeed.z - 0.5) * 12.0, sin(a) * q), position, f);
+    p += 0.02 * sin(uTime * 3.0 + aSeed.xyz * 40.0) * f;
+    vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
+    gl_PointSize = uSize * (0.35 + aSeed.y * 0.5) / -mv.z;
+    vA = (0.25 + 0.75 * f) * step(p.y, uScan + 0.25);
+    vC = mix(vec3(0.1, 0.75, 1.0), vec3(1.0, 0.5, 0.2), step(0.62, aSeed.z)) * (0.7 + aSeed.x);
+  }`;
+export const gatherFragment = /* glsl */ `varying vec3 vC; varying float vA; void main() { float s = smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5)) * vA; if (s < 0.01) discard; gl_FragColor = vec4(vC * s, 1.0); }`;

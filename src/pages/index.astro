@@ -7,7 +7,6 @@ import SoftwareChips from '../components/SoftwareChips.astro';
 import StatusBadge from '../components/StatusBadge.astro';
 import Icon from '../components/Icon.astro';
 import World from '../components/World.astro';
-import CoolingGame from '../components/CoolingGame.astro';
 import { site, githubUrl, aboutMe } from '../lib/site';
 import { skills } from '../lib/resume';
 import { getProjects } from '../lib/projects';
@@ -69,23 +68,6 @@ const jsonLd = {
   </div>
   <noscript><style is:inline>dialog.detail { display: block; position: static; margin: 16px auto; }</style></noscript>
 
-  <section class="section play" id="play" aria-labelledby="play-h" data-pagefind-ignore>
-    <div class="container">
-      <h2 id="play-h">Can you keep the battery cool?</h2>
-      <CoolingGame />
-    </div>
-  </section>
-
-  <section class="guest" aria-labelledby="guest-h">
-    <div class="container guest-in">
-      <div>
-        <h2 id="guest-h">Leave your mark</h2>
-        <p class="muted">Draw a doodle and sign my guestbook.</p>
-      </div>
-      <a class="btn" href="/guestbook/">Sign the guestbook <Icon name="arrow-right" /></a>
-    </div>
-  </section>
-
   </div>
 </Base>
 
@@ -129,9 +111,4 @@ const jsonLd = {
   .details :global(.shot.contain) { object-fit: contain; }
   .st { margin: var(--s4) 0 var(--s2); }
   .soft { margin: var(--s4) 0; }
-  .play h2 { margin-bottom: var(--s5); }
-  .guest { padding-block: 0 var(--s8); }
-  .guest-in { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: center; justify-content: space-between; }
-  .guest h2 { font-size: var(--fs-xl); margin-bottom: var(--s1); }
-  .guest p { margin: 0; }
 </style>
