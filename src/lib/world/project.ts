@@ -116,14 +116,14 @@ export async function createProject(canvas: HTMLCanvasElement, { kind, lite, mod
     const s: Piece = { root, spin, layers, mid: -o.position.y, burst: 0, want: open, turn: 0, speed: 0, sway: 0.35 }; stations[k] = s; return s;
   };
 
-  let hero: THREE.Object3D, dive: Dive, cadSize = new THREE.Vector3(1, 1, 1);
+  let hero: THREE.Object3D, end: THREE.Object3D, dive: Dive, cadSize = new THREE.Vector3(1, 1, 1);
   const uBurst = { value: 0 }, body = new THREE.Group(), BODY = 15, bodyY = -2;
   const list: Shot[] = [];
   if (!cadKind) {
     const made = pieces[kind as 'lid'];
     for (let k = 0; k < stops; k++) {
       const p = made[k === LAST ? 6 : Math.min(k, 5)]();
-      station(k, p.o, p.size, p.open ?? 0, p.tilt ?? 0.5); if (!k) hero = p.o;
+      station(k, p.o, p.size, p.open ?? 0, p.tilt ?? 0.5); if (!k) hero = p.o; if (k === LAST) end = p.o;
       const inside = k === 5 && k !== LAST;
       const c = spot(k); list.push({ a: L.turn(k), x: c.x, z: c.z, r: inside ? 6.4 : 9.4, y: c.y + (inside ? 1.6 : 0.6), look: c.y + 0.05, side: inside ? 0.29 : 0.245 });
     }
@@ -132,7 +132,7 @@ export async function createProject(canvas: HTMLCanvasElement, { kind, lite, mod
     // The real CAD, scaled up, is the spine: the camera works its way down it
     const o = await kit.cad(model!); if (dead) throw new Error('left');
     kit.burst(o, uBurst, []); const b = new THREE.Box3().setFromObject(o); cadSize = b.getSize(new THREE.Vector3());
-    body.add(unit(o, BODY)); body.position.y = bodyY; scene.add(body); hero = o; dive = aim(o, kind)!;
+    body.add(unit(o, BODY)); body.position.y = bodyY; scene.add(body); hero = end = o; dive = aim(o, kind)!;
     const f = (q: number) => bodyY + (q - 0.5) * BODY * (cadSize.y / Math.max(cadSize.x, cadSize.y, cadSize.z));
     const path: [number, number, number][] = kind === 'arm'
       ? [[0.5, 29, 0.4], [0.9, 9.5, 1.5], [0.5, 27, 2.7], [0.55, 12, 3.9], [0.32, 12, 5.1], [0.1, 10.5, 6.2]]
@@ -164,7 +164,7 @@ export async function createProject(canvas: HTMLCanvasElement, { kind, lite, mod
     camera.aspect = w / h; lens = tall ? 48 : w / h < 1.5 ? 40 : 35; last.uniforms.uSplit.value = 0;
   };
 
-  const at = { p: 0, want: 0, vel: 0, in: arrive ? 0 : 1, drift: 0 }, mouse = new THREE.Vector2(), ease = new THREE.Vector2(), v = new THREE.Vector3(), o3 = new THREE.Object3D(), centre = new THREE.Vector3();
+  const at = { p: 0, want: 0, vel: 0, in: arrive ? 0 : 1, drift: 0, go: -1, wait: 0 }, mouse = new THREE.Vector2(), ease = new THREE.Vector2(), v = new THREE.Vector3(), o3 = new THREE.Object3D(), centre = new THREE.Vector3();
   const from = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(); let held = false, apart = false;
   const between = (p: number) => {
     const i = clamp(Math.floor(p), 0, list.length - 2), t = clamp(p - i, 0, 1), k = lerp(t * t * (3 - 2 * t), t, 0.22), a = list[i], b = list[i + 1], s = { a: 0, r: 0, y: 0, look: 0, side: 0, x: 0, z: 0 };
@@ -174,9 +174,10 @@ export async function createProject(canvas: HTMLCanvasElement, { kind, lite, mod
     if (kind === 'battery') { s.y += Math.sin(t * Math.PI) * 1.5; s.look -= Math.sin(t * Math.PI) * 1.9; } // look down at the pins while gliding
     return s;
   };
+  const creep = () => 1 - Math.exp(-at.wait * 0.35);
   const step = (dt: number) => {
     time.value += dt; const t = time.value, was = at.p;
-    at.p = damp(at.p, at.want, 3.6, dt); at.vel = damp(at.vel, clamp((at.p - was) / Math.max(dt, 0.001), -2.5, 2.5), 5, dt);
+    at.p = damp(at.p, at.want, at.go >= 0 ? 7 : 3.6, dt); at.vel = damp(at.vel, clamp((at.p - was) / Math.max(dt, 0.001), -2.5, 2.5), 5, dt);
     if (at.in < 1) { at.in = Math.min(1, at.in + dt / 3.4); if (at.want > 0.3) at.in = Math.min(1, at.in + dt); }
     const s = between(at.p), out = at.in ** 2 * (3 - 2 * at.in), near = clamp(Math.round(at.p), 0, LAST);
     ease.x = damp(ease.x, mouse.x, 3, dt); ease.y = damp(ease.y, mouse.y, 3, dt);
@@ -215,6 +216,13 @@ export async function createProject(canvas: HTMLCanvasElement, { kind, lite, mod
       q1.copy(camera.quaternion); from.copy(camera.position); dive.place(hero, z, at.drift, v, q2); camera.position.copy(v).lerp(from, k * k); camera.quaternion.slerpQuaternions(q2, q1, smooth(0.2, 0.95, at.in));
       camera.fov = lerp(dive.fov, lens, k); camera.near = lerp(0.003, 0.1, k ** 4); shift = smooth(0, 0.5, at.in);
     }
+    if (at.go >= 0) {
+      // Leaving: the way in, run backwards. Into the part, to the exact view the home page zooms out from
+      at.go += dt / 1.75; const g = Math.min(1, at.go), body = at.want > LAST / 2 ? end : hero; at.wait = Math.max(0, at.go - 1);
+      body.updateWorldMatrix(true, false); dive.place(body, 1 - smooth(0.3, 1, g), creep(), v, q2);
+      camera.position.lerp(v, smooth(0.08, 0.66, g)); camera.quaternion.slerp(q2, smooth(0.12, 0.78, g));
+      camera.fov = lerp(camera.fov, dive.fov, smooth(0.2, 1, g)); camera.near = lerp(0.1, 0.003, smooth(0.2, 0.9, g)); shift *= 1 - smooth(0, 1, g);
+    }
     camera.setViewOffset(w, h, tall ? 0 : -s.side * w * shift, tall ? h * 0.1 * shift : 0, w, h);
     dome.position.copy(camera.position);
     key.intensity = 1.3; key.position.set(camera.position.x + 2, s.look + 7, camera.position.z + 3); key.target.position.set(s.x, s.look, s.z);
@@ -236,6 +244,10 @@ export async function createProject(canvas: HTMLCanvasElement, { kind, lite, mod
     size, step,
     set(p: number, now = false) { at.want = p; if (now) at.p = p; },
     drift(x: number) { at.drift = x; },
+    /** Fly into the part at whichever end of the page is nearer */
+    leave() { apart = false; held = false; at.in = 1; at.want = at.want > LAST / 2 ? LAST : 0; at.go = 0; },
+    stay() { at.go = -1; at.wait = 0; },
+    get creep() { return creep(); },
     skip() { at.in = 1; },
     move(x: number, y: number) { mouse.set(x, y); },
     hold(on: boolean) { held = on; },

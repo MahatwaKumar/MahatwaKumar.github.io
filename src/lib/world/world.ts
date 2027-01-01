@@ -276,7 +276,7 @@ export async function createWorld(canvas: HTMLCanvasElement, { lite, panels }: W
   const cA = new THREE.Color(), cB = new THREE.Color();
   const at = { p: 0, want: 0, vel: 0, form: 0 }, mouse = new THREE.Vector2(0, 0), ease = new THREE.Vector2(0, 0), ray = new THREE.Raycaster(), o3 = new THREE.Object3D(), v = new THREE.Vector3();
   const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), ahead = new THREE.Vector3(), v2 = new THREE.Vector3();
-  let entering = -1, enterT = 0, held = -1, wait = 0, zoom = 35;
+  let entering = -1, enterT = 0, leaving = false, held = -1, wait = 0, zoom = 35;
   const drift = () => 1 - Math.exp(-wait * 0.35);
   let hovered = -1, hasMouse = false, touchAge = 99;
   let shot = { a: 0, r: 0, y: 0, look: 0, side: 0 };
@@ -305,8 +305,8 @@ export async function createWorld(canvas: HTMLCanvasElement, { lite, panels }: W
     let shift = calm, drop = calm;
     if (entering >= 0) {
       // Fly into the part of the project that was opened: round to its approach point, then inside it
-      enterT += dt / 1.75; const k = smooth(0, 1, Math.min(1, enterT)), c = cards[entering];
-      wait = Math.max(0, enterT - 1); q1.copy(camera.quaternion);
+      enterT += leaving ? -dt / 2.1 : dt / 1.75; const k = smooth(0, 1, Math.min(1, enterT)), c = cards[entering];
+      wait = leaving ? wait * Math.exp(-dt * 1.2) : Math.max(0, enterT - 1); q1.copy(camera.quaternion);
       if (c.dive && c.body && c.spin.visible) {
         c.body.updateWorldMatrix(true, false); c.dive.place(c.body, 1 - smooth(0.3, 1, Math.min(1, enterT)), drift(), v, q2);
         camera.position.lerp(v, smooth(0, 0.62, Math.min(1, enterT))); camera.quaternion.slerpQuaternions(q1, q2, smooth(0.05, 0.75, Math.min(1, enterT)));
@@ -314,6 +314,7 @@ export async function createWorld(canvas: HTMLCanvasElement, { lite, panels }: W
       } else { c.g.getWorldPosition(v); c.g.getWorldDirection(ahead); camera.position.lerp(v2.copy(v).addScaledVector(ahead, 0.55), k); camera.lookAt(v); q2.copy(camera.quaternion); camera.quaternion.slerpQuaternions(q1, q2, Math.min(1, k * 1.6)); }
       shift *= 1 - k; drop *= 1 - k;
     }
+    if (leaving && enterT <= 0) { entering = -1; leaving = false; enterT = 0; wait = 0; camera.near = 0.1; }
     camera.fov = lerp(lens + 30 * deep, zoom, entering >= 0 ? smooth(0.2, 1, Math.min(1, enterT)) : 0);
     camera.setViewOffset(w, h, tall ? 0 : -shot.side * w * shift, tall ? h * 0.17 * drop : 0, w, h);
     dome.position.copy(camera.position);
@@ -442,7 +443,9 @@ export async function createWorld(canvas: HTMLCanvasElement, { lite, panels }: W
     hold(i: number) { held = i; },
     drag(dx: number, dy: number, secs: number) { const c = cards[held]; if (!c) return; c.turn += dx * 0.009; c.speed = clamp((dx * 0.009) / Math.max(secs, 0.008), -7, 7); c.tip = clamp(c.tip + dy * 0.006, -0.7, 0.7); },
     explode(i: number, on: boolean) { if (cards[i]) cards[i].open = on; },
-    enter(i: number) { entering = i; enterT = 0; },
+    enter(i: number) { entering = i; enterT = 0; wait = 0; leaving = false; },
+    // Coming back from a project: start inside its part, creep included, and fly out. -1 puts everything back to normal
+    arrive(i: number, x = 0) { entering = i; enterT = 1; leaving = i >= 0; wait = -Math.log(1 - Math.min(x, 0.98)) / 0.35; held = -1; camera.near = 0.1; at.form = 1; cards.forEach((c) => { c.open = false; c.burst = 0; }); },
     get drift() { return drift(); },
     // Where the labelled parts of a stop are on screen, in page pixels
     spots(stop: number) {

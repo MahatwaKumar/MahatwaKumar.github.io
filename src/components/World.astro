@@ -126,7 +126,7 @@ const rail = [
 
 <script>
   import { navigate } from 'astro:transitions/client';
-  import { handoff } from '../lib/world/handoff';
+  import { handoff, carry as carryOver } from '../lib/world/handoff';
 
   // Headings rise in line by line: each word goes in its own box, numbered by the line it lands on
   function splitLines(copies: HTMLElement[]) {
@@ -160,10 +160,12 @@ const rail = [
     const root = document.getElementById('world');
     if (!root || root.dataset.on) return;
     root.dataset.on = '1';
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const canvas = root.querySelector('canvas')!, view = root.querySelector<HTMLElement>('.view')!;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { handoff.live?.release(200); return; }
+    let canvas = root.querySelector('canvas')!; const view = root.querySelector<HTMLElement>('.view')!;
     const sections = [...root.querySelectorAll<HTMLElement>('.ch')], copies = sections.map((s) => s.querySelector<HTMLElement>('.copy')!), links = [...root.querySelectorAll<HTMLAnchorElement>('.rail a')];
     const panels = JSON.parse(root.dataset.panels!);
+    // Arriving from a project page that has just zoomed into its part: take over there and zoom out
+    const from = handoff.live?.back ? panels.findIndex((p: { slug: string }) => p.slug === handoff.live!.slug) : -1;
     const off = new AbortController(), on = { signal: off.signal, passive: true };
     const smooth = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     let world: Awaited<ReturnType<typeof import('../lib/world/world').createWorld>> | undefined;
@@ -239,38 +241,42 @@ const rail = [
     // Keep this canvas alive above the next page until that page's own scene is ready to take over
     const carry = (k: number) => {
       if (!world) return;
-      const mine = world, box = document.createElement('div'); world = undefined; stop();
-      box.style.cssText = 'position:fixed;inset:0 auto auto 0;z-index:1;pointer-events:none;background:#04070c';
-      box.style.width = `${view.clientWidth}px`; box.style.height = `${view.clientHeight}px`; canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;opacity:1';
-      box.append(canvas); document.documentElement.append(box);
-      let id = 0, before = performance.now(), over = false; const go = (t: number) => { id = requestAnimationFrame(go); mine.step(Math.min((t - before) / 1000, 1 / 30)); before = t; }; id = requestAnimationFrame(go);
-      const release = (fade: number) => { if (over) return; over = true; handoff.live = null; box.style.transition = `opacity ${fade}ms`; box.style.opacity = '0'; setTimeout(() => { cancelAnimationFrame(id); mine.destroy(); box.remove(); }, fade + 30); };
-      handoff.live = { slug: panels[k].slug, drift: () => mine.drift, release, shade() { const d = document.createElement('div'); d.className = 'carry-shade'; box.append(d); } };
-      setTimeout(() => release(400), 12000);
+      const mine = world, c = canvas; world = undefined; stop();
+      // On a computer the scene is paused rather than thrown away, ready for the way back
+      const keep = innerWidth >= 900 && !matchMedia('(pointer: coarse)').matches;
+      c.addEventListener('webglcontextlost', () => { if (handoff.home?.canvas === c) { handoff.home = null; mine.destroy(); } }, { once: true });
+      carryOver({ step: mine.step, destroy: mine.destroy, get drift() { return mine.drift; } }, c, view, panels[k].slug, false, () => { if (keep && !handoff.home) handoff.home = { world: mine, canvas: c }; else mine.destroy(); });
     };
     const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); });
     const ro = new ResizeObserver(() => { if (!world) return; measure(); world.size(); scroll(true); });
 
     const plain = () => { root.classList.remove('live', 'shown', 'going'); document.documentElement.classList.remove('has-world'); copies.forEach((c) => { c.removeAttribute('style'); c.classList.remove('away'); }); };
     const place = () => { const a = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null; if (a && scrollY < 2) a.scrollIntoView({ behavior: 'instant' }); };
-    if (!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })) return;
+    if (!document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })) { handoff.live?.release(200); return; }
     root.classList.add('live'); document.documentElement.classList.add('has-world');
-    measure(); place(); scroll();
+    if (from >= 0) root.classList.add('going', 'back');
+    measure(); if (from >= 0) scrollTo({ top: mids[from + 2], behavior: 'instant' }); else place(); scroll();
 
     addEventListener('scroll', () => scroll(), on);
     const load = async () => {
       try {
+        const kept = handoff.home; handoff.home = null;
+        if (kept) { kept.canvas.removeAttribute('style'); canvas.replaceWith(kept.canvas); canvas = kept.canvas; world = kept.world; world.arrive(-1); world.size(); if (from < 0) world.form(0); }
+        else {
         const { createWorld } = await import('../lib/world/world');
         if (off.signal.aborted) return;
         const lite = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
         const made = await createWorld(canvas, { lite, panels });
         if (off.signal.aborted) { made.destroy(); return; }
-        world = made;
-      } catch { stop(); plain(); return; }
+        world = made; }
+      } catch { stop(); plain(); handoff.live?.release(300); return; }
       root.classList.add('shown');
       measure();
       if (scrollY > innerHeight) world.form(1);
-      scroll(true); io.observe(root); ro.observe(view); run();
+      if (from >= 0) scrollTo({ top: mids[from + 2], behavior: 'instant' });
+      scroll(true);
+      if (from >= 0) { const live = handoff.live; world.arrive(from, live?.drift() ?? 0); world.step(0.0001); live?.release(600); setTimeout(() => root.classList.remove('going'), 1500); }
+      io.observe(root); ro.observe(view); run();
       addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const b = view.getBoundingClientRect(); mouse.x = ((e.clientX - b.left) / b.width) * 2 - 1; mouse.y = ((e.clientY - b.top) / b.height) * 2 - 1; world?.move(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2, e.clientY < b.bottom); }, on);
       document.addEventListener('visibilitychange', run, on);
       canvas.addEventListener('webglcontextlost', () => { stop(); plain(); }, on);
@@ -352,6 +358,7 @@ const rail = [
   .live .view { display: block; position: sticky; top: 0; height: 100svh; overflow: hidden; background: radial-gradient(60% 80% at 68% 45%, #0b2f3c, #0a1224 55%, #04070c); }
   .view canvas { opacity: 0; transition: opacity 1s; }
   .shown .view canvas { opacity: 1; }
+  .back .view canvas { transition: none; }
   .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(3 6 10 / 0.62), rgb(3 6 10 / 0.36) 34%, transparent 54%); }
   .live .ch { position: relative; max-width: none; margin: 0; padding: 0; height: 165svh; }
