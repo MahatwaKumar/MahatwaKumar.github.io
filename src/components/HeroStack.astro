@@ -1,11 +1,10 @@
 ---
-// Home page 3D model with three views: exploded (labelled layers), assembled and particles.
-// On large screens the page's scroll position chooses the view; elsewhere the buttons do.
+// Home page 3D model. It opens as an exploded view with labelled layers, and the part under the
+// cursor breaks into particles. On large screens, scrolling puts the layers together.
 // The still image shows until the 3D code has loaded, and stays if WebGL is missing.
 import { Picture } from 'astro:assets';
 import poster from '../assets/home/cold-plate-stack.png';
 const labels = ['Cold plate fins and coolant', 'Cold plate base', 'Thermal interface 2', 'Copper lid', 'Thermal interface 1', 'Processor and 4 HBM stacks', 'Substrate'];
-const views = [['exploded', 'Exploded'], ['assembled', 'Assembled'], ['particles', 'Particles']];
 ---
 <figure class="hs" id="hero-stack">
   <div class="stage">
@@ -13,9 +12,6 @@ const views = [['exploded', 'Exploded'], ['assembled', 'Assembled'], ['particles
     <canvas aria-hidden="true"></canvas>
     <svg class="lines" aria-hidden="true">{labels.map(() => <line />)}</svg>
     <ul class="labels" aria-label="Layers from top to bottom">{labels.map((l) => <li>{l}</li>)}</ul>
-    <div class="views" role="group" aria-label="Choose a view of the model" hidden>
-      {views.map(([id, name], i) => <button type="button" data-view={id} aria-pressed={i === 0 ? 'true' : 'false'}>{name}</button>)}
-    </div>
   </div>
   <figcaption>
     The layers in <a href="/projects/hbm-memory-temperatures/">my HBM memory study</a>. Illustration, not to scale; the substrate is added for context.
@@ -24,9 +20,6 @@ const views = [['exploded', 'Exploded'], ['assembled', 'Assembled'], ['particles
 </figure>
 
 <script>
-  type View = 'assembled' | 'exploded' | 'particles';
-  const STATES = { assembled: { explode: 0, particles: 0 }, exploded: { explode: 1, particles: 0 }, particles: { explode: 0, particles: 1 } };
-  const STOPS = { exploded: 0, assembled: 0.5, particles: 1 }; // scroll progress for each view
   const ramp = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
   function init() {
@@ -37,26 +30,12 @@ const views = [['exploded', 'Exploded'], ['assembled', 'Assembled'], ['particles
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const pinned = matchMedia('(min-width: 960px) and (min-height: 640px) and (prefers-reduced-motion: no-preference)');
     const stage = root.querySelector<HTMLElement>('.stage')!;
-    const bar = root.querySelector<HTMLElement>('.views')!;
-    const buttons = [...bar.querySelectorAll<HTMLButtonElement>('button')];
     const off = new AbortController();
     let stack: ReturnType<typeof import('../lib/hero-stack').createStack> | undefined;
-    let chosen: View = 'exploded';
-
-    const press = (v: View) => buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
-    const room = () => track.offsetHeight - innerHeight;
     const apply = () => {
-      if (!stack) return;
-      if (!pinned.matches) { stack.set(STATES[chosen]); press(chosen); return; }
-      const p = Math.max(0, Math.min(1, scrollY / room()));
-      stack.set({ explode: 1 - ramp(0.06, 0.4, p), particles: ramp(0.64, 0.86, p) });
-      press(p < 0.24 ? 'exploded' : p < 0.74 ? 'assembled' : 'particles');
+      const p = pinned.matches ? Math.max(0, Math.min(1, scrollY / (track.offsetHeight - innerHeight))) : 0;
+      stack?.set(1 - ramp(0.1, 0.8, p));
     };
-    buttons.forEach((b) => b.addEventListener('click', () => {
-      chosen = b.dataset.view as View;
-      if (pinned.matches) scrollTo({ top: STOPS[chosen] * room(), behavior: 'smooth' });
-      else apply();
-    }));
 
     const load = async () => {
       if (off.signal.aborted) return;
@@ -65,7 +44,6 @@ const views = [['exploded', 'Exploded'], ['assembled', 'Assembled'], ['particles
         if (off.signal.aborted) return;
         stack = createStack(stage, root.querySelector('canvas')!, [...root.querySelectorAll<HTMLElement>('.labels li')], [...root.querySelectorAll<SVGLineElement>('.lines line')], still);
       } catch { return; } // the still image stays
-      bar.hidden = false;
       root.classList.add('live');
       apply();
       stack.intro();
@@ -94,13 +72,8 @@ const views = [['exploded', 'Exploded'], ['assembled', 'Assembled'], ['particles
   .lines line { stroke: var(--teal); stroke-width: 1; opacity: 0; }
   .labels { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; pointer-events: none; }
   .labels li { position: absolute; top: 0; left: 71%; right: 8px; opacity: 0; color: var(--text); font: 600 0.8125rem/1.25 var(--font-sans); }
-  .views { position: absolute; left: 50%; bottom: var(--s3); transform: translateX(-50%); display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border-strong); }
-  .views[hidden] { display: none; }
-  .views button { min-height: 36px; padding: 0 var(--s4); border: 0; border-radius: 999px; background: transparent; color: var(--text-muted); font: 600 var(--fs-sm) var(--font-sans); cursor: pointer; }
-  .views button:hover { color: var(--text); }
-  .views button[aria-pressed='true'] { background: var(--teal); color: var(--teal-contrast); }
   figcaption { font-size: var(--fs-sm); color: var(--text-muted); margin-top: var(--s3); }
   .tip { display: none; }
   @media (min-width: 960px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) { .live .tip { display: inline; } }
-  @media (max-width: 480px) { .stage { aspect-ratio: 1 / 1.12; } .labels li { font-size: 0.75rem; left: 66%; right: 0; } .views { max-width: calc(100% - 16px); } .views button { padding: 0 clamp(6px, 3vw, 12px); min-height: 44px; } }
+  @media (max-width: 480px) { .labels li { font-size: 0.75rem; left: 66%; right: 0; } }
 </style>

@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export interface StackState { explode: number; particles: number }
 interface Box { size: [number, number, number]; at: [number, number, number]; color: string; metal?: number; rough?: number }
 interface Layer { half: [number, number]; y: number; boxes: Box[] }
 
@@ -67,9 +66,11 @@ function sample(boxes: Box[], n: number): { p: number[]; c: number[] } {
   return { p, c };
 }
 
+const RADIUS = 0.4; // size of the area that breaks up, as a share of half the height
 const pointVertex = /* glsl */ `
+  #define RADIUS ${RADIUS}
   attribute vec3 aColor; attribute vec3 aRand; attribute float aLift;
-  uniform float uExplode, uScatter, uTime, uSize, uHover, uAspect, uTone, uGlow; uniform vec2 uMouse;
+  uniform float uExplode, uScatter, uTime, uSize, uHover, uAspect, uTone, uGlow, uAll; uniform vec2 uMouse;
   varying vec3 vColor;
   void main() {
     vec3 p = position;
@@ -81,17 +82,19 @@ const pointVertex = /* glsl */ `
     vec4 clip = projectionMatrix * mv;
     vec2 d = clip.xy / clip.w - uMouse;
     d.x *= uAspect;
-    float push = exp(-dot(d, d) * 26.0) * uHover;
-    mv.xyz += vec3(normalize(d + 0.0001) * 0.9, 1.6 * (0.5 + aRand.x)) * push;
+    float near = smoothstep(RADIUS, RADIUS * 0.55, length(d)) * uHover;
+    mv.xyz += vec3(normalize(d + 0.0001) * 0.12 + aRand.xy * 0.22, 0.5 * aRand.z) * near;
     gl_Position = projectionMatrix * mv;
+    // Only points under the cursor show (all of them while the model is forming)
+    if (aRand.x * 0.5 + 0.5 > max(uAll, near)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = uSize * (0.75 + 0.5 * abs(aRand.z)) / -mv.z;
-    vColor = aColor * uTone * (1.0 + push * uGlow);
+    vColor = aColor * uTone * (1.0 + near * uGlow);
   }`;
 const pointFragment = /* glsl */ `
-  uniform float uOpacity; varying vec3 vColor;
+  varying vec3 vColor;
   void main() {
     if (length(gl_PointCoord - 0.5) > 0.5) discard;
-    gl_FragColor = vec4(vColor, uOpacity);
+    gl_FragColor = vec4(vColor, 1.0);
     #include <colorspace_fragment>
   }`;
 const flowVertex = /* glsl */ `
@@ -130,7 +133,7 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
   const height = layers.reduce((m, l) => Math.max(m, l.y), 0) + 2.5;
   const lift = (i: number) => (i - mid) * 1.2; // gap between layers when exploded
   const small = stage.clientWidth < 420;
-  const total = small ? 9000 : 17000;
+  const total = small ? 16000 : 34000;
   const share = [0.13, 0.25, 0.07, 0.13, 0.08, 0.12, 0.22];
 
   // Solid parts: one mesh per layer and finish
@@ -150,6 +153,17 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
         return g;
       }));
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness, roughness, alphaHash: true });
+      // Cut away the solid surface under the cursor, with a grainy edge
+      mat.onBeforeCompile = (s) => {
+        Object.assign(s.uniforms, { uMouse: pu.uMouse, uRes: pu.uRes, uHover: pu.uHover });
+        s.fragmentShader = s.fragmentShader
+          .replace('void main() {', 'uniform vec2 uMouse, uRes; uniform float uHover;\nvoid main() {')
+          .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+            vec2 cd = gl_FragCoord.xy / uRes * 2.0 - 1.0 - uMouse;
+            cd.x *= uRes.x / uRes.y;
+            float cut = smoothstep(${RADIUS}, ${RADIUS * 0.55}, length(cd)) * uHover;
+            if (fract(sin(dot(floor(gl_FragCoord.xy / 2.0), vec2(12.9898, 78.233))) * 43758.5453) < cut) discard;`);
+      };
       const mesh = new THREE.Mesh(geo, mat);
       mats.push(mat); solid.push({ mesh, layer: i }); group.add(mesh);
     }
@@ -159,13 +173,13 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
     for (let j = 0; j < n; j++) { rnd.push(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1); lifts.push(lift(i)); }
   });
 
-  const pu = { uExplode: { value: 0 }, uScatter: { value: 0 }, uTime: { value: 0 }, uSize: { value: 1 }, uHover: { value: 0 }, uAspect: { value: 1 }, uTone: { value: 1 }, uGlow: { value: 0.9 }, uMouse: { value: new THREE.Vector2(9, 9) }, uOpacity: { value: 0 } };
+  const pu = { uExplode: { value: 0 }, uScatter: { value: 0 }, uTime: { value: 0 }, uSize: { value: 1 }, uHover: { value: 0 }, uAspect: { value: 1 }, uTone: { value: 1 }, uGlow: { value: 0.5 }, uAll: { value: 0 }, uMouse: { value: new THREE.Vector2(9, 9) }, uRes: { value: new THREE.Vector2(1, 1) } };
   const pg = new THREE.BufferGeometry();
   pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   pg.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
   pg.setAttribute('aRand', new THREE.Float32BufferAttribute(rnd, 3));
   pg.setAttribute('aLift', new THREE.Float32BufferAttribute(lifts, 1));
-  const points = new THREE.Points(pg, new THREE.ShaderMaterial({ uniforms: pu, vertexShader: pointVertex, fragmentShader: pointFragment, transparent: true }));
+  const points = new THREE.Points(pg, new THREE.ShaderMaterial({ uniforms: pu, vertexShader: pointVertex, fragmentShader: pointFragment }));
   points.frustumCulled = false;
   group.add(points);
 
@@ -193,12 +207,13 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
     fu.uCold.value.set(dark ? '#6ff0e2' : '#0b8f88');
     fu.uWarm.value.set(dark ? '#ffb070' : '#d2500f');
     pu.uTone.value = dark ? 1 : 0.72;
-    pu.uGlow.value = dark ? 0.9 : -0.25;
+    pu.uGlow.value = dark ? 0.35 : -0.1;
   };
   theme();
 
-  const target: StackState = { explode: 0, particles: 0 };
-  const now = { explode: 0, particles: 0, scatter: 0, hover: 0 };
+  let target = 1; // how far apart the layers should be, 0 to 1
+  const mouse = new THREE.Vector2(9, 9);
+  const now = { explode: 1, particles: 0, scatter: 0, hover: 0 };
   let w = 1, h = 1, yaw = 0, drag: { id: number; x: number; yaw: number } | null = null, raf = 0, last = 0, time = 0, onScreen = true;
   const v = new THREE.Vector3();
 
@@ -209,6 +224,7 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     pu.uAspect.value = camera.aspect;
+    pu.uRes.value.set(w * dpr, h * dpr);
     pu.uSize.value = h * dpr * 0.112;
     fu.uSize.value = h * dpr * 0.15;
   };
@@ -218,8 +234,8 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
     const p = now.particles < 0.03 ? 0 : now.particles;
     solid.forEach(({ mesh, layer }) => { mesh.position.y = lift(layer) * e; mesh.visible = p < 0.98; });
     mats.forEach((m) => { m.opacity = 1 - p; });
-    pu.uExplode.value = e; pu.uScatter.value = now.scatter; pu.uTime.value = time; pu.uOpacity.value = Math.min(1, p * 1.6); pu.uHover.value = now.hover * p;
-    points.visible = p > 0.01;
+    pu.uExplode.value = e; pu.uScatter.value = now.scatter; pu.uTime.value = time; pu.uAll.value = Math.min(1, p * 1.6); pu.uHover.value = now.hover < 0.03 ? 0 : now.hover;
+    points.visible = p > 0 || now.hover > 0.01;
     fu.uTime.value = time; fu.uLift.value = lift(layers.length - 1) * e; fu.uOpacity.value = 1 - Math.min(1, now.scatter * 4);
 
     // Step back and make room for the labels as the layers separate
@@ -228,7 +244,7 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
     const tilt = 0.56 - 0.12 * e;
     camera.position.set(0, Math.sin(tilt) * dist, Math.cos(tilt) * dist);
     camera.lookAt(0, 0, 0);
-    camera.setViewOffset(w, h, w * 0.165 * e, h * (0.03 + 0.015 * e), w, h);
+    camera.setViewOffset(w, h, w * 0.165 * e, 0, w, h);
     group.rotation.y = -0.62 + yaw + (still ? 0 : Math.sin(time * 0.35) * 0.16);
     group.position.y = -(height * S) / 2;
     group.updateMatrixWorld();
@@ -268,17 +284,19 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
     const dt = Math.min(0.05, (t - last) / 1000 || 0);
     last = t; time += dt;
     const k = 1 - Math.exp(-dt * 7);
-    now.explode += (target.explode - now.explode) * k;
+    now.explode += (target - now.explode) * k;
     now.scatter += (0 - now.scatter) * (1 - Math.exp(-dt * 1.9));
-    // Solid once the particles have landed; back to particles while the cursor is on the model
+    // Solid once the particles have landed; the part under the cursor breaks up again
     if (hovering) {
-      ray.setFromCamera(pu.uMouse.value, camera);
+      ray.setFromCamera(mouse, camera);
       if (ray.intersectObjects(solid.map((s) => s.mesh), false).length) touched = time;
     }
     const over = hovering && time - touched < 0.45; // the delay bridges the gaps between layers
-    const loose = now.scatter > 0.05 || over;
-    now.particles += ((loose ? 1 : target.particles) - now.particles) * (1 - Math.exp(-dt * (loose ? 7 : 4)));
-    now.hover += ((over ? 1 : 0) - now.hover) * k;
+    const forming = now.scatter > 0.05;
+    now.particles += ((forming ? 1 : 0) - now.particles) * (1 - Math.exp(-dt * (forming ? 7 : 4)));
+    now.hover += ((over && !forming ? 1 : 0) - now.hover) * k;
+    if (now.hover < 0.02) pu.uMouse.value.copy(mouse);
+    else pu.uMouse.value.lerp(mouse, 1 - Math.exp(-dt * 12));
     draw();
   };
   const run = () => {
@@ -293,7 +311,7 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
   const on = { signal: off.signal };
   const move = (e: PointerEvent) => {
     const r = stage.getBoundingClientRect();
-    pu.uMouse.value.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
+    mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
     hovering = true;
     if (drag && e.pointerId === drag.id) { yaw = drag.yaw + (e.clientX - drag.x) * 0.008; if (still) draw(); }
   };
@@ -315,11 +333,8 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
   resize(); draw(); run();
 
   return {
-    set(s: StackState) {
-      target.explode = s.explode; target.particles = s.particles;
-      if (still) { now.explode = s.explode; now.particles = s.particles; draw(); }
-    },
-    intro() { if (!still) { now.explode = target.explode; now.particles = 1; now.scatter = 1; } },
+    set(explode: number) { target = explode; },
+    intro() { if (!still) { now.explode = target; now.particles = 1; now.scatter = 1; } },
     destroy() {
       cancelAnimationFrame(raf); raf = 0; off.abort(); io.disconnect(); mo.disconnect(); ro.disconnect();
       scene.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
