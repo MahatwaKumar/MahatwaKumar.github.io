@@ -1,4 +1,4 @@
-// Content taken from the resume (Mahatwa_Kumar_Resume.pdf), in the same wording.
+// Education, experience, publication and honours use the resume's wording. Skills lead with thermal work.
 
 export const education = {
   school: 'University of California, Los Angeles (UCLA)',
@@ -38,7 +38,8 @@ export const experience = [
 ];
 
 export const skills = [
-  { group: 'CFD & Simulation', items: ['Ansys Fluent', 'Fluent Meshing', 'k-ω SST RANS', 'Conjugate heat transfer', 'COMSOL', 'Lap-time simulation'] },
+  { group: 'Thermal design', items: ['Conjugate heat transfer', 'Liquid cold plates', 'Microchannel cooling', 'Electronics package cooling', 'Battery cooling', 'Thermal resistance networks', 'Pressure drop and pumping power'] },
+  { group: 'CFD & Simulation', items: ['OpenFOAM', 'Ansys Fluent', 'Fluent Meshing', 'k-ω SST RANS', 'COMSOL', 'Mesh studies and energy balances', 'NVIDIA Isaac Sim'] },
   { group: 'CAD & Prototyping', items: ['SolidWorks', 'Fusion 360 (CAD/CAM)', 'Engineering drawings & BOMs', 'FDM, SLA and SLS 3D printing'] },
   { group: 'Programming & Electronics', items: ['MATLAB', 'C++', 'Embedded C (ESP32, nRF52)', 'Motor control', 'LaTeX'] },
 ];

@@ -1,6 +1,6 @@
 // Generates a 1200×630 Open Graph image per page at build time: title + hero image.
 import type { APIRoute, GetStaticPaths } from 'astro';
-import { getCollection } from 'astro:content';
+import { getProjects } from '../../lib/projects';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -20,7 +20,7 @@ function wrap(text: string, max: number) {
 }
 
 export const getStaticPaths: GetStaticPaths = async () => {
-  const projects = await getCollection('projects');
+  const projects = await getProjects();
   const heroFile = async (filePath: string | undefined) => {
     const src = await fs.readFile(filePath!, 'utf8');
     const rel = /heroImage:\s*'([^']+)'/.exec(src)![1];
@@ -29,7 +29,7 @@ export const getStaticPaths: GetStaticPaths = async () => {
   return [
     {
       params: { slug: 'home' },
-      props: { title: 'Mahatwa Kumar', kicker: 'Mechanical Engineering · UCLA', sub: 'CFD, thermal systems and robotics', image: path.resolve('src/assets/projects/f1-car-aerodynamics-cfd/design-car.png') },
+      props: { title: 'Mahatwa Kumar', kicker: 'Mechanical Engineering · UCLA', sub: 'Thermal design and electronics cooling', image: path.resolve('src/assets/projects/microchannel-package-lid/lid-close-up.png') },
     },
     ...(await Promise.all(projects.map(async (p) => ({
       params: { slug: p.data.slug },

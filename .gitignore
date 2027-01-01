@@ -10,3 +10,7 @@ screenshots/
 Thumbs.db
 incoming/
 scripts/
+
+# Unpublished pages stay on this computer (this repository is public)
+src/content/projects/draft-*
+src/assets/projects/draft-*

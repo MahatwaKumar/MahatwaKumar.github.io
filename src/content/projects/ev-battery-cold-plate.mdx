@@ -1,0 +1,128 @@
+---
+title: 'EV Battery Cold Plate'
+slug: 'ev-battery-cold-plate'
+date: 2026-01-01
+status: 'in-progress'
+summary: 'I designed a liquid cold plate for a four-cell battery test module in SolidWorks and compared three coolant channel layouts with hand calculations and conjugate heat transfer CFD in Ansys Fluent. At 0.5 L/min and 10 W per cell, a staggered pin-fin layout is predicted to cool almost as well as a serpentine (4.40 K against 4.27 K peak rise above the inlet) at about 1/27 of the pressure drop. The bench rig to test this is designed but not built.'
+cardSummary: 'Three channel layouts compared in conjugate CFD: the pin-fin cools almost as well as the serpentine at about 1/27 of the pressure drop.'
+heroImage: '../../assets/projects/ev-battery-cold-plate/pin-fin-channel-body-render.png'
+heroAlt: 'CAD render of the orange pin-fin channel body: 338 staggered round pins in a shallow pocket, with an O-ring groove and bolt holes around it.'
+keyResults:
+  - { value: '4.40', unit: 'K', label: 'Pin-fin peak cell rise above the inlet (serpentine 4.27 K)', qualifier: 'simulated' }
+  - { value: '152', unit: 'Pa', label: 'Pin-fin pressure drop (serpentine 4,041 Pa)', qualifier: 'simulated' }
+  - { value: '36', unit: 'points', label: 'Operating points: 3 layouts × 4 flows × 3 heat loads', qualifier: 'CFD study' }
+  - { value: '±0.03', unit: 'K', label: 'Mesh spread on peak temperature, serpentine baseline', qualifier: 'check' }
+tags: ['thermal', 'cfd', 'cad']
+software: ['Ansys Fluent', 'Fluent Meshing', 'SolidWorks', 'Conjugate heat transfer']
+featured: true
+order: 3
+downloads: []
+---
+import Figure from '../../components/Figure.astro';
+import ProcessDiagram from '../../components/ProcessDiagram.astro';
+import SoftwareChips from '../../components/SoftwareChips.astro';
+
+## Problem statement
+
+Battery cells heat up as they charge and discharge, and they age faster above about 45 °C. A cold plate removes that heat, but its channel layout is a trade-off. One long winding channel cools well and is hard to pump. Open or parallel channels pump easily and can leave hot spots.
+
+The question this project asks: which layout keeps the cells coolest and most even for the pumping power spent?
+
+<div class="note">
+
+Every temperature and pressure here is **simulated**. The bench rig is designed but **not built**, so nothing has been measured.
+
+</div>
+
+## Approach
+
+<ProcessDiagram
+  steps={[
+    { title: 'Hand calculation', detail: '1-D thermal resistance network; duct and pin-bank correlations' },
+    { title: 'Design in CAD', detail: 'Test module and three channel bodies', tool: 'SolidWorks' },
+    { title: 'Mesh + CFD', detail: 'Steady 3-D conjugate heat transfer', tool: 'Fluent Meshing · Ansys Fluent' },
+    { title: 'Design study', detail: '3 layouts × 4 flow rates × 3 heat loads', tool: 'Ansys Fluent' },
+    { title: 'Rig design', detail: 'Bench rig to test the predictions' },
+    { title: 'Build + test', detail: 'Compare measurements with the CFD at the sensor locations', planned: true },
+  ]}
+/>
+
+- **By hand** I built a 1-D thermal resistance network with standard duct and pin-bank correlations, as an independent check on the CFD.
+- **In SolidWorks** I modeled the test module. Four aluminium blocks (30 × 80 × 60 mm) with electric heaters stand in for battery cells. They sit on a 3.175 mm aluminium sheet, sealed to a 3D-printable PETG channel body. The coolant is water entering at 22 °C.
+- **In Fluent Meshing and Ansys Fluent** I solved steady 3-D conjugate heat transfer for each layout, laminar below Re 2,300 and k-ω SST above.
+- **For the design study** I covered 36 operating points: 3 layouts, 4 flow rates (0.25 to 1.5 L/min) and 3 heat loads (10, 20 and 30 W per cell). I solved each layout and flow at 10 W and scaled the temperature rise to the other loads. A direct 30 W solve of one case matched the scaling.
+
+<div class="table-wrap">
+
+| Layout | Geometry (all 3 mm deep) |
+|---|---|
+| Serpentine | One 6 × 3 mm channel winding under all four cells |
+| Parallel Z | Ten 5 × 3 mm channels between two headers |
+| Pin-fin | 338 staggered pins, 3 mm in diameter, in an open pocket |
+
+</div>
+
+<Figure src="ev-battery-cold-plate/test-module-render.png" alt="CAD render of four grey aluminium blocks standing on an aluminium sheet, bolted over an orange channel body." caption="Test module: four aluminium blocks standing in for battery cells, on an aluminium sheet over the printed channel body (orange). CAD render, not a photo." size="half" />
+
+### Tools I used
+
+<SoftwareChips items={['Ansys Fluent 2026 R1 (Student)', 'Fluent Meshing', 'SOLIDWORKS 2026', 'Conjugate heat transfer', 'Hand calculation (1-D thermal network)']} />
+
+**Skills:** conjugate heat transfer, thermal resistance networks, internal-flow correlations, mesh-independence study, energy-balance checks, design for 3D printing, O-ring sealing.
+
+## Analysis
+
+At 0.5 L/min, 10 W per cell and a 22 °C inlet (simulated):
+
+<div class="table-wrap">
+
+| Result | Serpentine | Parallel Z | Pin-fin |
+|---|---|---|---|
+| Peak cell temperature rise above inlet | 4.27 K | 6.88 K | **4.40 K** |
+| Plate pressure drop | 4,041 Pa | 329 Pa | **152 Pa** |
+| Cell-to-cell temperature spread | **0.60 K** | 2.12 K | 0.99 K |
+| Peak cell temperature at the worst operating point (0.25 L/min, 30 W per cell) | 38.4 °C | 47.8 °C | 41.3 °C |
+
+</div>
+
+- **Pin-fin is the best trade-off.** It gives the lowest cell temperature for a given pump power, up to about 2 W.
+- **Serpentine is the most even.** At 1.0 L/min and above it is also the coolest, at a much higher pumping cost.
+- **Parallel Z runs hottest,** because its middle channels receive less flow. It is the only layout that passes the 45 °C limit.
+
+<Figure src="ev-battery-cold-plate/coolant-speed-cfd.png" alt="Three colour maps of coolant speed: fast, even flow along the serpentine; slow flow in the middle channels of the parallel Z layout; and flow spreading around the pins of the pin-fin layout." caption="Simulated coolant speed at channel mid-depth, 0.5 L/min. The middle channels of the parallel Z layout receive much less flow than the outer ones. Each panel has its own colour scale." size="wide" />
+
+<Figure src="ev-battery-cold-plate/sheet-temperature-cfd.png" alt="Three temperature maps of the aluminium sheet on one scale: the parallel Z sheet is clearly hotter than the serpentine and pin-fin sheets." caption="Simulated temperature in the aluminium sheet at 0.5 L/min and 10 W per cell, on one shared scale. The parallel Z sheet peaks at 27.6 °C; the other two peak at about 25.0 °C." size="wide" />
+
+<Figure src="ev-battery-cold-plate/cell-temperature-vs-pump-power-cfd.png" alt="Three charts of peak cell temperature against pump power at 10, 20 and 30 W per cell. The pin-fin curve is lowest up to about 2 W; the parallel Z curve is highest and crosses 45 °C at 30 W per cell." caption="Simulated peak cell temperature against pump power at three heat loads. Lower and further left is better. Pump power assumes 10% pump efficiency. The right-most serpentine point did not fully converge." size="wide" />
+
+**The plate is not what limits charging.** For a commercial 105 Ah LFP cell, I estimate a charge rate of 1.19 to 1.34 C before the cell reaches 45 °C, across all layouts and flows. Heat conduction inside the tall cell sets that limit.
+
+### How I checked it
+
+- **Mesh study, serpentine baseline.** Three meshes from 277,000 to 885,000 cells agree within ±0.03 K on peak temperature and ±161 Pa on pressure drop (half the spread).
+- **Energy balances.** I compared the heat going in with the heat leaving in every solve. One solve did not pass: the serpentine at 1.5 L/min, with a 1.8% imbalance.
+- **Flow model.** The serpentine at 0.5 L/min sits close to transition (Re about 2,070), so I ran both models. The turbulent model gives a peak 0.9 K lower and a pressure drop 7% higher. The table uses laminar.
+- **Hand calculation.** It is within 0.3 K of the CFD on the serpentine's peak temperature at 0.5 L/min, but 35% low on pressure drop.
+
+## Conclusion
+
+The staggered pin-fin layout is the best trade-off for this module. In simulation it cools about as well as the serpentine at 0.5 L/min and needs about 1/27 of the pressure drop. The 0.13 K gap between them is smaller than the mesh uncertainty, so I treat the two as similar on temperature. The serpentine keeps the cells most even, and the parallel Z layout runs hottest because its middle channels are starved of flow.
+
+**Limitations:**
+
+- **No measurements yet.** The charge rate is an estimate built on the simulations.
+- **The pin-fin mesh was not studied.** It is coarser relative to its features. My judgement, not a result, is about ±0.3 K and ±15% on pressure drop.
+- **The thermal paste resistance is assumed.** It could move the temperatures by −0.06 to +0.73 K at 10 W per cell.
+- **The heater size changed after the study.** The smaller heater planned for the rig raised the serpentine's peak rise from 4.27 to 4.68 K. I have not re-run the other two layouts. At the planned sensor position the change is 0.03 K or less.
+- **Pump power uses an assumed efficiency;** no pump has been measured.
+- **The charge rate assumes a 1 mΩ cell.** From 0.5 to 1.5 mΩ, the estimate ranges from 0.97 to 1.90 C.
+
+**Next steps:** print the channel bodies, machine the blocks, build and leak-test the rig, then compare measurements with the CFD at the sensor locations.
+
+## Issues I ran into
+
+- **The default stopping rule stopped too early.** Solves ended before the temperatures had settled, so I judged convergence on the peak temperature, outlet temperature, pressure drop and energy balance instead.
+- **One solve never fully converged.** The serpentine at 1.5 L/min kept a 1.8% energy imbalance. I kept the point, and flagged it.
+- **The student cell limit forced a coarser pin-fin mesh.** This is why I treat the pin-fin's small gap to the serpentine as a tie.
+- **The hand calculation missed the bend losses.** It put the serpentine's pressure drop 35% too low, because simple loss factors underpredict the losses in its bends.
+- **My first heater size was not practical.** I changed from a 6.35 × 50 mm heater to a 6 × 20 mm one for the rig. The hottest point rose but the planned sensor position barely moved, so I will compare the rig with the CFD at the sensor, not at the peak.

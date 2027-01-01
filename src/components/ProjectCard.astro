@@ -4,12 +4,12 @@ import type { CollectionEntry } from 'astro:content';
 import StatusBadge from './StatusBadge.astro';
 import SoftwareChips from './SoftwareChips.astro';
 import KeyResults from './KeyResults.astro';
-interface Props { project: CollectionEntry<'projects'>; eager?: boolean; headingLevel?: 'h3' | 'h2' }
-const { project, eager = false, headingLevel = 'h3' } = Astro.props;
+interface Props { project: CollectionEntry<'projects'>; eager?: boolean; headingLevel?: 'h2' | 'h3' | 'h4'; small?: boolean }
+const { project, eager = false, headingLevel = 'h3', small = false } = Astro.props;
 const d = project.data;
 const H = headingLevel;
 ---
-<article class="pcard" data-tags={d.tags.join(' ')} data-order={d.order}>
+<article class:list={['pcard', { small, contain: d.heroFit === 'contain' }]} data-tags={d.tags.join(' ')} data-order={d.order}>
   <a class="media" href={`/projects/${d.slug}/`} tabindex="-1" aria-hidden="true">
     <Image
       src={d.heroImage}
@@ -25,7 +25,7 @@ const H = headingLevel;
     <div class="meta"><StatusBadge status={d.status} /></div>
     <H class="title"><a href={`/projects/${d.slug}/`}>{d.shortTitle ?? d.title}</a></H>
     <p class="sum">{d.cardSummary}</p>
-    <KeyResults items={d.keyResults.slice(0, 2)} compact />
+    {!small && <KeyResults items={d.keyResults.slice(0, 2)} compact />}
     <div class="foot"><SoftwareChips items={d.software} max={4} /></div>
   </div>
 </article>
@@ -49,5 +49,14 @@ const H = headingLevel;
   .pcard:has(.title a:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
   .sum { color: var(--text-muted); font-size: var(--fs-sm); margin: 0; }
   .foot { margin-top: auto; padding-top: var(--s2); }
+  .contain .media { background: #fff; }
+  .contain .media img { object-fit: contain; }
+  .small .body { padding: var(--s4); gap: var(--s2); }
+  .small .title { font-size: var(--fs-base); }
+  @media (min-width: 560px) {
+    .small { flex-direction: row; }
+    .small .media { flex: 0 0 38%; aspect-ratio: auto; border-bottom: 0; border-right: 1px solid var(--border); position: relative; }
+    .small .media img { position: absolute; inset: 0; }
+  }
   @media (prefers-reduced-motion: reduce) { .pcard:hover .media img { transform: none; } }
 </style>

@@ -16,6 +16,8 @@ const projects = defineCollection({
       cardSummary: z.string(),
       heroImage: image(),
       heroAlt: z.string(),
+      heroFit: z.enum(['cover', 'contain']).default('cover'), // 'contain' shows a whole figure on the card
+      draft: z.boolean().default(false),                      // shown by `npm run dev` only, never in a build
       keyResults: z
         .array(
           z.object({

@@ -1,21 +1,26 @@
 ---
-import { getCollection } from 'astro:content';
+import { Picture } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import ProjectCard from '../components/ProjectCard.astro';
-import ModelViewer from '../components/ModelViewer.astro';
 import Icon from '../components/Icon.astro';
 import AboutMe from '../components/AboutMe.astro';
 import { site, filters, githubUrl } from '../lib/site';
 import { skills } from '../lib/resume';
+import { getProjects } from '../lib/projects';
+import lid from '../assets/projects/microchannel-package-lid/lid-close-up.png';
 
-const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+const projects = await getProjects();
+const groups = [
+  { id: 'cooling', title: 'Thermal and electronics cooling', items: projects.filter((p) => p.data.featured), small: false },
+  { id: 'other', title: 'Other projects', items: projects.filter((p) => !p.data.featured), small: true },
+];
 const counts = Object.fromEntries(filters.map((f) => [f.id, f.id === 'all' ? projects.length : projects.filter((p) => p.data.tags.includes(f.id as never)).length]));
 
 const stats = [
-  { value: projects.length, decimals: 0, unit: '', label: 'Engineering projects, from CFD to robotics' },
-  { value: 589445, decimals: 0, unit: '', label: 'F1 race segment passes analysed for my dirty-air model' },
-  { value: 37, decimals: 0, unit: '%', label: 'Cut in EV drag area from combined shape changes (simulated)' },
-  { value: 1.93, decimals: 2, unit: '×', label: 'F1 downforce from my venturi-floor redesign (simulated)' },
+  { value: 1.4, decimals: 1, unit: 'kW', label: 'Processor package cooled in my microchannel lid study (simulated)' },
+  { value: 13.8, decimals: 1, unit: '%', label: 'Lower peak temperature rise at the lid than a standard cold plate, with glycol (simulated)' },
+  { value: 10.3, decimals: 1, unit: '°C', label: 'Hotter memory at the coolant outlet than at the inlet, 1.5 L/min (simulated)' },
+  { value: 27, decimals: 0, unit: '×', label: 'Lower pressure drop, pin-fin against serpentine battery plate, for similar cooling (simulated)' },
 ];
 
 const jsonLd = {
@@ -27,7 +32,7 @@ const jsonLd = {
   url: new URL('/', Astro.site).href,
   sameAs: [site.linkedin, githubUrl].filter(Boolean),
   alumniOf: { '@type': 'CollegeOrUniversity', name: 'University of California, Los Angeles' },
-  knowsAbout: ['Computational fluid dynamics', 'Aerodynamics', 'CAD', 'Mechatronics', 'Robotics', 'Ansys Fluent', 'SolidWorks'],
+  knowsAbout: ['Thermal engineering', 'Electronics cooling', 'Heat transfer', 'Liquid cold plates', 'Computational fluid dynamics', 'OpenFOAM', 'Ansys Fluent', 'SolidWorks'],
 };
 ---
 <Base description={site.description} jsonLd={jsonLd}>
@@ -39,7 +44,7 @@ const jsonLd = {
         <h1 data-pagefind-meta="title:Mahatwa Kumar · Home">{site.name}</h1>
         <p class="headline">{site.headline}</p>
         <p class="lead">
-          I'm a Mechanical Engineering junior at UCLA working in CFD and aerodynamics, CAD and mechatronics.
+          I'm a Mechanical Engineering junior at UCLA. I design and simulate liquid cooling for processor packages, memory and battery cells.
           On every project I show the set-up behind each result and how I checked it.
         </p>
         <div class="cta">
@@ -49,17 +54,11 @@ const jsonLd = {
         </div>
       </div>
       <div class="model">
-        <ModelViewer
-          variant="hero"
-          src="/models/f1-car-aerodynamics-cfd.glb"
-          alt="Interactive 3D model of my F1-style CFD car with the venturi floor. Drag to rotate."
-          cameraOrbit="-55deg 66deg auto"
-          height="clamp(300px, 42vw, 520px)"
-          poster="/models/f1-car-aerodynamics-cfd-poster.webp"
-          loadOn="interaction"
-        />
+        <a class="model-img" href="/projects/microchannel-package-lid/" tabindex="-1" aria-hidden="true">
+          <Picture src={lid} alt="" formats={['avif', 'webp']} fallbackFormat="webp" widths={[480, 800, 1200]} sizes="(min-width: 960px) 540px, 92vw" loading="eager" fetchpriority="high" />
+        </a>
         <p class="model-cap">
-          <a href="/projects/f1-car-aerodynamics-cfd/">My F1-style CFD car (v4)</a>, simulated in Ansys Fluent. Drag to rotate.
+          Close-up of <a href="/projects/microchannel-package-lid/">my microchannel processor lid</a>: 0.15 mm copper fins and gaps. Render, not a photo.
         </p>
       </div>
     </div>
@@ -89,7 +88,7 @@ const jsonLd = {
     <div class="container">
       <div class="section-head">
         <div>
-          <p class="eyebrow">Selected work · 2026</p>
+          <p class="eyebrow">Selected work</p>
           <h2 id="projects-h">Projects</h2>
         </div>
         <p class="muted small">Every result is labelled simulated, predicted or measured.</p>
@@ -102,8 +101,15 @@ const jsonLd = {
         ))}
       </div>
       <p class="sr-only" aria-live="polite" id="filter-status"></p>
-      <div class="pgrid" id="pgrid" data-pagefind-ignore>
-        {projects.map((p, i) => <ProjectCard project={p} eager={i < 1} />)}
+      <div id="pgrid" data-pagefind-ignore>
+        {groups.map((g) => (
+          <section class="pgroup" aria-labelledby={`g-${g.id}`}>
+            <h3 class="gh" id={`g-${g.id}`}>{g.title}</h3>
+            <div class:list={['pgrid', { 'pgrid-small': g.small }]}>
+              {g.items.map((p) => <ProjectCard project={p} small={g.small} headingLevel="h4" />)}
+            </div>
+          </section>
+        ))}
       </div>
     </div>
   </section>
@@ -133,7 +139,7 @@ const jsonLd = {
         <div>
           <p class="eyebrow">Contact</p>
           <h2 id="contact-h">Let's talk engineering</h2>
-          <p class="muted">I'm interested in internships in motorsport, EV, aerospace and robotics. Email is the fastest way to reach me.</p>
+          <p class="muted">I'm interested in internships in thermal engineering, electronics cooling and battery thermal management. Email is the fastest way to reach me.</p>
         </div>
         <div class="cactions">
           <div class="email">
@@ -170,6 +176,7 @@ const jsonLd = {
         c.hidden = !on;
         if (on) shown++;
       });
+      grid.querySelectorAll<HTMLElement>('.pgroup').forEach((g) => { g.hidden = !g.querySelector('.pcard:not([hidden])'); });
       if (status) status.textContent = `${shown} project${shown === 1 ? '' : 's'} shown`;
       if (!animate || reduce) return;
       // FLIP: animate cards from their old position to the new one.
@@ -212,8 +219,9 @@ const jsonLd = {
     content: ''; position: absolute; inset: 6% 2% 12%; z-index: -1; border-radius: 50%;
     background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 16%, transparent), transparent);
   }
-  .model :global(.mv) { margin: 0; }
-  .model-cap { font-size: var(--fs-sm); color: var(--text-muted); text-align: center; margin: 0; }
+  .model-img { display: block; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: #fff; }
+  .model-img :global(img) { display: block; width: 100%; height: auto; }
+  .model-cap { font-size: var(--fs-sm); color: var(--text-muted); text-align: center; margin: var(--s3) 0 0; }
 
   .glance { border-block: 1px solid var(--border); background: var(--surface); }
   .stats { display: grid; grid-template-columns: repeat(2, 1fr); margin: 0; }
@@ -236,6 +244,10 @@ const jsonLd = {
   .fchip[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
   .fchip .n { font: 500 var(--fs-xs) var(--font-mono); opacity: 0.75; }
   .pgrid { display: grid; gap: var(--s5); grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+  .pgrid-small { grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: var(--s4); }
+  .pgroup + .pgroup { margin-top: var(--s7); }
+  .pgroup[hidden] { display: none; }
+  .gh { font-size: var(--fs-lg); margin-bottom: var(--s4); }
   .pgrid :global(.pcard[hidden]) { display: none; }
 
   .skills { display: grid; gap: var(--s5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }

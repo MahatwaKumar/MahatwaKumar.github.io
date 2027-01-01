@@ -1,5 +1,5 @@
 ---
-import { getCollection, render, type CollectionEntry } from 'astro:content';
+import { render, type CollectionEntry } from 'astro:content';
 import { Picture } from 'astro:assets';
 import Base from '../../layouts/Base.astro';
 import StatusBadge from '../../components/StatusBadge.astro';
@@ -10,12 +10,13 @@ import DownloadCard from '../../components/DownloadCard.astro';
 import ProjectCard from '../../components/ProjectCard.astro';
 import Icon from '../../components/Icon.astro';
 import { site } from '../../lib/site';
+import { getProjects } from '../../lib/projects';
 
 export async function getStaticPaths() {
-  const all = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+  const all = await getProjects();
   return all.map((p, i) => ({
     params: { slug: p.data.slug },
-    props: { project: p, prev: all[i - 1] ?? null, next: all[i + 1] ?? null, all },
+    props: { project: p, prev: all[i - 1] ?? null, next: all[i + 1] ?? null, all, number: i + 1 },
   }));
 }
 
@@ -24,8 +25,9 @@ interface Props {
   prev: CollectionEntry<'projects'> | null;
   next: CollectionEntry<'projects'> | null;
   all: CollectionEntry<'projects'>[];
+  number: number;
 }
-const { project, prev, next, all } = Astro.props;
+const { project, prev, next, all, number } = Astro.props;
 const d = project.data;
 const { Content, headings } = await render(project);
 
@@ -56,7 +58,7 @@ const jsonLd = {
   <div data-reading data-pagefind-body>
     <header class="phead container">
       <a class="back" href="/#projects"><Icon name="arrow-left" /> All projects</a>
-      <p class="eyebrow">Project {String(d.order).padStart(2, '0')} · {d.date.getUTCFullYear()}</p>
+      <p class="eyebrow">Project {String(number).padStart(2, '0')} · {d.date.getUTCFullYear()}</p>
       <h1 data-pagefind-meta="title">{d.title}</h1>
       <div class="meta">
         <StatusBadge status={d.status} size="md" />

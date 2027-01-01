@@ -1,0 +1,126 @@
+---
+title: 'Microchannel Package Lid for Kilowatt-Class Processors'
+shortTitle: 'Microchannel Package Lid'
+slug: 'microchannel-package-lid'
+date: 2027-01-01
+status: 'in-progress'
+summary: 'I studied what happens when the cooling fins are cut directly into a processor’s package lid, which removes one thermal interface and the separate cold-plate base from the heat path. In 3-D conjugate CFD of a 1.4 kW package in OpenFOAM, the lid lowers the peak lid temperature rise by 12.1–13.8% with 25% propylene glycol and by 15.3–16.8% with water, compared with a standard copper cold plate at the same flow and pressure drop.'
+cardSummary: 'Fins cut into the processor lid itself: 13.8% lower peak lid temperature rise than a standard cold plate at the same flow and pressure drop.'
+heroImage: '../../assets/projects/microchannel-package-lid/plate-vs-lid-temperature.png'
+heroFit: 'contain'
+heroAlt: 'A standard cold plate on a lid beside a microchannel lid, with a temperature map under each. The peak rise above the coolant inlet is 40.9 K for the plate and 35.2 K for the lid, 13.8% lower.'
+keyResults:
+  - { value: '13.8', unit: '%', label: 'Lower peak rise at the lid, 25% propylene glycol', qualifier: 'simulated' }
+  - { value: '16.8', unit: '%', label: 'Lower peak rise at the lid, water', qualifier: 'simulated' }
+  - { value: '7.4', unit: '%', label: 'Lower peak rise at the chip, 25% propylene glycol', qualifier: 'simulated' }
+  - { value: '1.4', unit: 'kW', label: 'Package heat, with hot spots of 469 W/cm²', qualifier: 'design input' }
+tags: ['thermal', 'cfd']
+software: ['OpenFOAM', 'Conjugate heat transfer', 'Blender']
+featured: true
+order: 1
+downloads: []
+---
+import Figure from '../../components/Figure.astro';
+import ProcessDiagram from '../../components/ProcessDiagram.astro';
+import SoftwareChips from '../../components/SoftwareChips.astro';
+
+## Problem statement
+
+Accelerator packages now give off more than 1 kW, with small hot spots far above the average heat flux. In a conventional stack, that heat crosses the package lid, a thermal interface and the base of a cold plate before it reaches the coolant.
+
+Standard skived fins (thin fins shaved up from a solid copper block) are already close to their optimum. So instead of reshaping the fins, I asked: how much is gained by removing layers, with the fins cut into the lid itself?
+
+<div class="note">
+
+Every temperature, pressure drop and percentage here is **simulated**. No lid or plate has been built or measured. An abstract on this work has been accepted for the ASME Summer Heat Transfer Conference (SHTC) 2027; the full paper is in preparation and has not been peer reviewed. Related lids have been published before, including by Intel and IBM.
+
+</div>
+
+## Approach
+
+<ProcessDiagram
+  steps={[
+    { title: 'Package', detail: '1.4 kW, two dies, eight memory stacks, three hot-spot layouts' },
+    { title: 'Fair comparison', detail: 'Plate and lid with the same fins, flow and pressure drop' },
+    { title: 'Conjugate CFD', detail: 'Every fin resolved, about 3–11 million cells', tool: 'OpenFOAM' },
+    { title: 'Checks', detail: 'Nine test points from three published experiments' },
+    { title: 'Full paper', detail: 'In preparation for SHTC 2027', planned: true },
+  ]}
+/>
+
+- **The package** is a representative 1.4 kW processor with two dies and eight memory stacks. Each die has two 4 × 4 mm hot spots at 469 W/cm², in three different layouts.
+- **The reference** is a skived copper plate with 0.15 mm fins and gaps, 2.5 mm tall, on a 2 mm copper lid. The coolant enters in the middle and splits both ways, at 40 °C.
+- **The lid has the same fins, flow and pressure drop as the plate.** So the difference comes from the package, not from extra pumping.
+- **In OpenFOAM** I solved steady, laminar conjugate heat transfer in 3-D on a half model, with every fin resolved.
+- **In Blender** I rendered the lid at its simulated dimensions.
+
+<Figure src="microchannel-package-lid/layer-stack.png" alt="Cross-sections of both packages. The plate stack has fins, a 1.5 mm base, an interface layer and a 2 mm copper lid above the die; the microchannel lid has fins and a 1.5 mm base directly above the die." caption="Cross-section of both packages. The lid removes the second interface (TIM2) and 2 mm of copper. Heights to scale, fins widened for clarity." />
+
+<Figure src="microchannel-package-lid/lid-geometry-render.png" alt="Copper render of the 64 by 60 mm microchannel lid, with a close-up of its 0.15 mm fins and gaps, 2.5 mm tall on a 1.5 mm base." caption="The microchannel lid at its simulated dimensions: 0.15 mm fins and gaps, 2.5 mm tall, on a 1.5 mm base. Render, not a photo." size="half" />
+
+### Tools I used
+
+<SoftwareChips items={['OpenFOAM (meshing and conjugate heat transfer CFD)', 'Blender (geometry render)']} />
+
+**Skills:** conjugate heat transfer, microchannel heat sinks, electronics packaging, fair design comparison, comparison with published experiments.
+
+## Analysis
+
+Peak temperature rise above the coolant inlet, for the main hot-spot layout (simulated):
+
+<div class="table-wrap">
+
+| Case | Cold plate | Microchannel lid | Reduction |
+|---|---|---|---|
+| At the lid, 25% propylene glycol | 40.9 K | 35.2 K | **13.8%** |
+| At the lid, water | 38.1 K | 31.7 K | **16.8%** |
+| At the chip, 25% propylene glycol | 79.1 K | 73.3 K | **7.4%** |
+| At the chip, water | 76.5 K | 70.1 K | **8.4%** |
+
+</div>
+
+**The gain is smaller at the chip.** The silicon and the first interface add the same resistance to both designs, so the same saving in kelvin is a smaller share of the total.
+
+**The gain depends on the interface that is removed.** At the lid, with glycol (simulated):
+
+<div class="table-wrap">
+
+| Resistance of the removed interface | Reduction in peak rise |
+|---|---|
+| 2 mm²K/W (very good) | 8.1% |
+| 5 mm²K/W (used for the main results) | 13.8% |
+| 10 mm²K/W (poor) | 21.2% |
+
+</div>
+
+**Removing layers mattered more than reshaping fins.** Re-optimised, shorter fins ran 1.4 K warmer than the standard ones.
+
+### How I checked it
+
+I compared the simulation method with nine test points from three published experiments. The result is mixed:
+
+- **Six of the nine points** were within the limits I set beforehand.
+- **Within the flow range of this study,** the model read up to 14% high.
+- **Above that range,** it read up to 25% high on a fine mesh, and 44% high on the coarser mesh spacing used in the study.
+
+So I trust the comparison between two designs with identical fins more than the absolute temperatures.
+
+## Conclusion
+
+Cutting the fins into the lid helps because it takes layers out of the heat path. At the same flow and pressure drop, the peak rise at the lid drops by 13.8% with 25% propylene glycol and by 16.8% with water. At the chip, the drop is 7.4% and 8.4%. The worse the interface that is removed, the larger the gain.
+
+**Limitations:**
+
+- **Simulation only.** There are no measurements of this lid or this plate.
+- **Agreement with published experiments is mixed,** as described above.
+- **The interface resistance is assumed.** All the reductions above use 5 mm²K/W unless I state another value.
+- **The glycol viscosity still needs a confirmed source.** Letting it vary with temperature moved the 13.8% to 14.3%.
+- **Not peer reviewed.** Numbers may change as the paper is reviewed.
+
+**Next steps:** confirm the coolant properties and finish the full paper.
+
+## Issues I ran into
+
+- **Re-optimised fins ran hotter.** The shorter fins were 1.4 K warmer than the standard ones, so the main comparison uses the standard fins.
+- **The percentage depends on where you measure.** The same lid gives 13.8% at the lid and 7.4% at the chip. I report both, because the chip is what has to stay cool.
+- **The comparison with experiments was not clean.** Three of nine points fell outside my limits, and the coarser mesh made the highest-flow points worse. I report that range instead of only the points that agreed.

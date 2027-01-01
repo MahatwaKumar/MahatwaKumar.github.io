@@ -1,0 +1,112 @@
+---
+title: 'Liquid Cooling of an AI Processor and Its Memory'
+shortTitle: 'HBM Memory Temperatures Under a Cold Plate'
+slug: 'hbm-memory-temperatures'
+date: 2027-01-01
+status: 'in-progress'
+summary: 'I used conjugate heat transfer CFD in OpenFOAM to study how one liquid-cooled plate removes about 1.1 kW from an AI processor and the high-bandwidth memory (HBM) beside it. Identical memory stacks do not run at the same temperature: at 1.5 L/min, the stacks near the coolant outlet are predicted to run about 10 °C hotter than those near the inlet, and at half the flow the difference nearly doubles.'
+cardSummary: 'Conjugate CFD of an 1,100 W processor package: memory at the coolant outlet runs about 10 °C hotter than memory at the inlet.'
+heroImage: '../../assets/projects/hbm-memory-temperatures/temperature-map.png'
+heroFit: 'contain'
+heroAlt: 'Temperature map of a processor with two memory stacks on each side. The inlet-side memory peaks at 80 °C and the outlet-side memory at 90 °C, with coolant entering at 45 °C and leaving at 56 °C.'
+keyResults:
+  - { value: '10.3', unit: '°C', label: 'Outlet-side memory hotter than inlet-side, 1.5 L/min', qualifier: 'simulated' }
+  - { value: '19.1', unit: '°C', label: 'The same difference at half the flow, 0.75 L/min', qualifier: 'simulated' }
+  - { value: '1,100', unit: 'W', label: 'Heat from the four-stack package', qualifier: 'design input' }
+  - { value: '0.03', unit: '%', label: 'Largest gap between CFD and a hand energy balance, eight-stack runs', qualifier: 'check' }
+tags: ['thermal', 'cfd']
+software: ['OpenFOAM', 'Conjugate heat transfer']
+featured: true
+order: 2
+downloads: []
+---
+import Figure from '../../components/Figure.astro';
+import ProcessDiagram from '../../components/ProcessDiagram.astro';
+import SoftwareChips from '../../components/SoftwareChips.astro';
+
+## Problem statement
+
+High-power AI packages place stacks of memory right next to the processor, all under one cold plate. Memory is sensitive to heat, and the coolant warms up as it crosses the plate. So two identical memory stacks can run at different temperatures just because one sits nearer the outlet.
+
+The questions this project asks: how much hotter does the outlet-side memory run, and what does that depend on?
+
+<div class="note">
+
+Every temperature on this page is **simulated**. No hardware was built or tested. The package dimensions and powers are representative, not those of a real product. An abstract on this work has been accepted for the ASME Summer Heat Transfer Conference (SHTC) 2027; the full paper is in preparation and has not been peer reviewed.
+
+</div>
+
+## Approach
+
+<ProcessDiagram
+  steps={[
+    { title: 'Package model', detail: 'Processor and memory, interface layers, copper lid and microchannel cold plate' },
+    { title: 'Conjugate CFD', detail: 'Coolant flow and heat conduction solved together, steady and laminar', tool: 'OpenFOAM' },
+    { title: 'Layouts and flows', detail: 'Three package layouts, several flow rates, flow along and across the package' },
+    { title: 'Checks', detail: 'Energy balance, steady temperatures, mesh size' },
+    { title: 'Full paper', detail: 'In preparation for SHTC 2027', planned: true },
+  ]}
+/>
+
+- **I modeled the package in layers:** the processor and memory, a thermal interface material, a copper lid, a second interface layer and a copper microchannel cold plate.
+- **In OpenFOAM** I solved the coolant flow and the heat conduction together (conjugate heat transfer). The coolant is 25% propylene glycol in water, entering at 45 °C.
+- **I compared three package layouts** at several flow rates, with the coolant flowing along the package and across it.
+
+<Figure src="hbm-memory-temperatures/package-geometry.png" alt="Plan views of two package layouts, one with a single die and four memory stacks and one with two dies across the flow, above a section through the chips, interface layers, lid and finned cold plate." caption="Two of the package layouts seen from above, and a section through the layers. HBM is the memory; TIM1 and TIM2 are the two thermal interface layers; PG25 is 25% propylene glycol in water. Not to scale." />
+
+### Tools I used
+
+<SoftwareChips items={['OpenFOAM (conjugate heat transfer CFD)', 'Hand energy balance']} />
+
+**Skills:** conjugate heat transfer, microchannel cold plates, electronics package modelling, energy-balance and mesh checks.
+
+## Analysis
+
+These are the peak temperatures of the hottest stack on each side, with the coolant flowing along the package (simulated):
+
+<div class="table-wrap">
+
+| Case | Inlet-side memory | Outlet-side memory | Difference |
+|---|---|---|---|
+| Four stacks, 1,100 W, 1.5 L/min | 80.0 °C | 90.3 °C | **10.3 °C** |
+| Four stacks, 1,100 W, 0.75 L/min | 82.5 °C | 101.6 °C | **19.1 °C** |
+| Eight stacks, 1,170 W, 1.5 L/min | 92.9 °C | 102.9 °C | **10.1 °C** |
+
+</div>
+
+Differences are worked out before rounding.
+
+**Flow rate matters most at the outlet.** Halving the flow raises the inlet-side memory by only 2.5 °C but the outlet-side memory by 11.3 °C, so the difference between them nearly doubles. With less coolant, the same heat warms it more before it reaches the last stacks.
+
+<Figure src="hbm-memory-temperatures/memory-vs-flow.png" alt="Line chart of peak memory temperature against coolant flow. Outlet-side memory falls from 102 to 90 °C between 0.75 and 1.5 L/min; inlet-side memory falls only from 82 to 80 °C." caption="Peak memory temperature against coolant flow for the four-stack package (CFD). The outlet-side memory is far more sensitive to low flow." />
+
+**The eight-stack package shows the same pattern.** At 1.5 L/min its outlet-side stacks also run about 10 °C hotter. Position across the flow matters too: on each side, the two middle stacks are hotter than the two outer ones.
+
+<Figure src="hbm-memory-temperatures/eight-stack-package.png" alt="Plan view of an 850 W processor with four memory stacks on each side. Inlet-side stacks peak at 90 to 93 °C and outlet-side stacks at 98 to 103 °C." caption="Peak temperature of each stack in the eight-stack package at 1.5 L/min (CFD). I modeled half the package, so the top and bottom halves mirror each other." />
+
+The temperature map at the top of this page comes from a compact thermal model that matches the CFD memory temperatures closely. It is not a CFD image.
+
+### How I checked it
+
+- **Energy balance.** In the three eight-stack runs with flow along the package, the coolant temperature rise matches a hand energy balance to within 0.03%.
+- **Steady temperatures.** I checked that the temperatures had settled before reading them.
+- **Mesh size.** I checked the effect of mesh size. One further mesh check is still running.
+- **Not done:** no comparison with measurements.
+
+## Conclusion
+
+Under one cold plate, where a memory stack sits matters. In these simulations, the memory at the coolant outlet runs about 10 °C hotter than the memory at the inlet at 1.5 L/min, and about 19 °C hotter at half that flow. A design judged only on its processor temperature, or on an average memory temperature, would miss this.
+
+**Limitations:**
+
+- **Simulation only.** No hardware was built or tested.
+- **Representative package.** The dimensions and powers are not those of a real product.
+- **Temperatures may move slightly** once the last mesh check finishes.
+- **Steady, laminar flow** at constant power; changing workloads are not covered.
+
+**Next steps:** finish the mesh check and write the full paper.
+
+## Issues I ran into
+
+- **Peak temperature alone hides the problem.** The inlet-side memory barely changes with flow, so looking at one stack, or at an average, makes low flow look safer than it is. I report the hottest stack on each side separately.
+- **The eight-stack package is large to simulate.** I modeled half of it and used its symmetry, so the two halves mirror each other by construction.
