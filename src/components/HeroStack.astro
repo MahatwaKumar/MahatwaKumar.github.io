@@ -1,6 +1,7 @@
 ---
 // Home page 3D model. It opens as an exploded view with labelled layers, and the part under the
-// cursor breaks into particles. On large screens, scrolling puts the layers together.
+// cursor breaks into particles. On large screens, scrolling puts the layers together, turns the
+// plate to a top view and fills the screen with it (#plate), behind the section map (#map).
 // The still image shows until the 3D code has loaded, and stays if WebGL is missing.
 import { Picture } from 'astro:assets';
 import poster from '../assets/home/cold-plate-stack.png';
@@ -15,7 +16,7 @@ const labels = ['Cold plate fins and coolant', 'Cold plate base', 'Thermal inter
   </div>
   <figcaption>
     The layers in <a href="/projects/hbm-memory-temperatures/">my HBM memory study</a>. Illustration, not to scale; the substrate is added for context.
-{' '}<span class="tip">Scroll to put it together, or move your cursor over it.</span>
+{' '}<span class="tip">Move your cursor over it, or scroll to see it from above.</span>
   </figcaption>
 </figure>
 
@@ -32,9 +33,22 @@ const labels = ['Cold plate fins and coolant', 'Cold plate base', 'Thermal inter
     const stage = root.querySelector<HTMLElement>('.stage')!;
     const off = new AbortController();
     let stack: ReturnType<typeof import('../lib/hero-stack').createStack> | undefined;
+    const canvas = root.querySelector('canvas')!;
+    const plate = document.getElementById('plate')!;
+    const map = document.getElementById('map')!;
+    const pkg = document.getElementById('package')!;
+    const clamp = (x: number) => Math.max(0, Math.min(1, x));
     const apply = () => {
-      const p = pinned.matches ? Math.max(0, Math.min(1, scrollY / (track.offsetHeight - innerHeight))) : 0;
-      stack?.set(1 - ramp(0.1, 0.8, p));
+      if (!stack) return;
+      const host = pinned.matches ? plate : stage;
+      if (canvas.parentElement !== host) { host.append(canvas); stack.refit(); }
+      pkg.classList.toggle('pinned', pinned.matches);
+      const p = pinned.matches ? clamp(scrollY / (track.offsetHeight - innerHeight)) : 0;
+      stack.set(1 - ramp(0.06, 0.48, p), ramp(0.42, 0.92, p));
+      track.style.setProperty('--fade', String(1 - ramp(0.4, 0.62, p)));
+      // The map starts as one block and splits into its sections as it comes up
+      const s = pinned.matches ? ramp(0.35, 0.95, 1 - map.getBoundingClientRect().top / innerHeight) : 1;
+      map.style.setProperty('--join', String(1 - s));
     };
 
     const load = async () => {
@@ -42,9 +56,10 @@ const labels = ['Cold plate fins and coolant', 'Cold plate base', 'Thermal inter
       try {
         const { createStack } = await import('../lib/hero-stack');
         if (off.signal.aborted) return;
-        stack = createStack(stage, root.querySelector('canvas')!, [...root.querySelectorAll<HTMLElement>('.labels li')], [...root.querySelectorAll<SVGLineElement>('.lines line')], still);
+        stack = createStack(stage, canvas, [...root.querySelectorAll<HTMLElement>('.labels li')], [...root.querySelectorAll<SVGLineElement>('.lines line')], still);
       } catch { return; } // the still image stays
       root.classList.add('live');
+      canvas.style.opacity = '1';
       apply();
       stack.intro();
       addEventListener('scroll', apply, { passive: true, signal: off.signal });
@@ -64,9 +79,10 @@ const labels = ['Cold plate fins and coolant', 'Cold plate base', 'Thermal inter
   }
   .stage :global(img), canvas, .lines { position: absolute; inset: 0; width: 100%; height: 100%; }
   .stage :global(img) { object-fit: contain; transition: opacity 0.35s; }
-  canvas { opacity: 0; transition: opacity 0.35s; touch-action: pan-y; cursor: grab; }
-  canvas:active { cursor: grabbing; }
-  .live canvas { opacity: 1; }
+  canvas { opacity: 0; transition: opacity 0.35s; }
+  .stage { touch-action: pan-y; cursor: grab; }
+  .stage:active { cursor: grabbing; }
+  :global(.plate canvas) { position: absolute; inset: 0; width: 100%; height: 100%; }
   .live .stage :global(img) { opacity: 0; }
   .lines { pointer-events: none; }
   .lines line { stroke: var(--teal); stroke-width: 1; opacity: 0; }

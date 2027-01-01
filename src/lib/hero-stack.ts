@@ -66,11 +66,9 @@ function sample(boxes: Box[], n: number): { p: number[]; c: number[] } {
   return { p, c };
 }
 
-const RADIUS = 0.4; // size of the area that breaks up, as a share of half the height
 const pointVertex = /* glsl */ `
-  #define RADIUS ${RADIUS}
   attribute vec3 aColor; attribute vec3 aRand; attribute float aLift;
-  uniform float uExplode, uScatter, uTime, uSize, uHover, uAspect, uTone, uGlow, uAll; uniform vec2 uMouse;
+  uniform float uExplode, uScatter, uTime, uSize, uHover, uAspect, uTone, uGlow, uAll, uRadius, uMax; uniform vec2 uMouse;
   varying vec3 vColor;
   void main() {
     vec3 p = position;
@@ -82,12 +80,12 @@ const pointVertex = /* glsl */ `
     vec4 clip = projectionMatrix * mv;
     vec2 d = clip.xy / clip.w - uMouse;
     d.x *= uAspect;
-    float near = smoothstep(RADIUS, RADIUS * 0.55, length(d)) * uHover;
+    float near = smoothstep(uRadius, uRadius * 0.55, length(d)) * uHover;
     mv.xyz += vec3(normalize(d + 0.0001) * 0.12 + aRand.xy * 0.22, 0.5 * aRand.z) * near;
     gl_Position = projectionMatrix * mv;
     // Only points under the cursor show (all of them while the model is forming)
     if (aRand.x * 0.5 + 0.5 > max(uAll, near)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    gl_PointSize = uSize * (0.75 + 0.5 * abs(aRand.z)) / -mv.z;
+    gl_PointSize = min(uMax, uSize * (0.75 + 0.5 * abs(aRand.z)) / -mv.z);
     vColor = aColor * uTone * (1.0 + near * uGlow);
   }`;
 const pointFragment = /* glsl */ `
@@ -98,13 +96,13 @@ const pointFragment = /* glsl */ `
     #include <colorspace_fragment>
   }`;
 const flowVertex = /* glsl */ `
-  attribute float aPhase; uniform float uTime, uLift, uSize; varying float vT;
+  attribute float aPhase; uniform float uTime, uLift, uSize, uMax; varying float vT;
   void main() {
     vT = fract(aPhase + uTime * 0.11);
     vec3 p = position; p.x = mix(-3.9, 3.9, vT); p.y += uLift;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = uSize / -mv.z;
+    gl_PointSize = min(uMax, uSize / -mv.z);
   }`;
 const flowFragment = /* glsl */ `
   uniform vec3 uCold, uWarm; uniform float uOpacity; varying float vT;
@@ -155,13 +153,13 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness, roughness, alphaHash: true });
       // Cut away the solid surface under the cursor, with a grainy edge
       mat.onBeforeCompile = (s) => {
-        Object.assign(s.uniforms, { uMouse: pu.uMouse, uRes: pu.uRes, uHover: pu.uHover });
+        Object.assign(s.uniforms, { uMouse: pu.uMouse, uRes: pu.uRes, uHover: pu.uHover, uRadius: pu.uRadius });
         s.fragmentShader = s.fragmentShader
-          .replace('void main() {', 'uniform vec2 uMouse, uRes; uniform float uHover;\nvoid main() {')
+          .replace('void main() {', 'uniform vec2 uMouse, uRes; uniform float uHover, uRadius;\nvoid main() {')
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
             vec2 cd = gl_FragCoord.xy / uRes * 2.0 - 1.0 - uMouse;
             cd.x *= uRes.x / uRes.y;
-            float cut = smoothstep(${RADIUS}, ${RADIUS * 0.55}, length(cd)) * uHover;
+            float cut = smoothstep(uRadius, uRadius * 0.55, length(cd)) * uHover;
             if (fract(sin(dot(floor(gl_FragCoord.xy / 2.0), vec2(12.9898, 78.233))) * 43758.5453) < cut) discard;`);
       };
       const mesh = new THREE.Mesh(geo, mat);
@@ -173,7 +171,7 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
     for (let j = 0; j < n; j++) { rnd.push(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1); lifts.push(lift(i)); }
   });
 
-  const pu = { uExplode: { value: 0 }, uScatter: { value: 0 }, uTime: { value: 0 }, uSize: { value: 1 }, uHover: { value: 0 }, uAspect: { value: 1 }, uTone: { value: 1 }, uGlow: { value: 0.5 }, uAll: { value: 0 }, uMouse: { value: new THREE.Vector2(9, 9) }, uRes: { value: new THREE.Vector2(1, 1) } };
+  const pu = { uExplode: { value: 0 }, uScatter: { value: 0 }, uTime: { value: 0 }, uSize: { value: 1 }, uHover: { value: 0 }, uAspect: { value: 1 }, uTone: { value: 1 }, uGlow: { value: 0.5 }, uAll: { value: 0 }, uRadius: { value: 0.4 }, uMax: { value: 10 }, uMouse: { value: new THREE.Vector2(9, 9) }, uRes: { value: new THREE.Vector2(1, 1) } };
   const pg = new THREE.BufferGeometry();
   pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   pg.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
@@ -184,7 +182,7 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
   group.add(points);
 
   // Coolant: dots run between the fins and change from teal to orange as they warm up
-  const fu = { uTime: { value: 0 }, uLift: { value: 0 }, uSize: { value: 1 }, uOpacity: { value: 1 }, uCold: { value: new THREE.Color() }, uWarm: { value: new THREE.Color() } };
+  const fu = { uTime: { value: 0 }, uLift: { value: 0 }, uSize: { value: 1 }, uMax: pu.uMax, uOpacity: { value: 1 }, uCold: { value: new THREE.Color() }, uWarm: { value: new THREE.Color() } };
   const fg = new THREE.BufferGeometry();
   const nFlow = small ? 260 : 480;
   const fp: number[] = [], fa: number[] = [];
@@ -212,21 +210,31 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
   theme();
 
   let target = 1; // how far apart the layers should be, 0 to 1
+  let above = 0; // 0 = angled view beside the text, 1 = seen from straight above, filling the screen
   const mouse = new THREE.Vector2(9, 9);
-  const now = { explode: 1, particles: 0, scatter: 0, hover: 0 };
-  let w = 1, h = 1, yaw = 0, drag: { id: number; x: number; yaw: number } | null = null, raf = 0, last = 0, time = 0, onScreen = true;
+  const now = { explode: 1, particles: 0, scatter: 0, hover: 0, above: 0 };
+  let w = 1, h = 1, sw = 1, sh = 1, left = 0, top = 0, yaw = 0, drag: { id: number; x: number; yaw: number } | null = null, raf = 0, last = 0, time = 0, onScreen = true;
   const v = new THREE.Vector3();
 
+  // The canvas can be larger than the stage: the stage is where the model sits at the start
+  const place = () => {
+    const c = canvas.getBoundingClientRect(), s = stage.getBoundingClientRect();
+    left = s.left - c.left; top = s.top - c.top;
+  };
   const resize = () => {
-    w = stage.clientWidth; h = stage.clientHeight;
-    const dpr = Math.min(devicePixelRatio, small ? 1.75 : 2);
+    const host = canvas.parentElement!;
+    w = host.clientWidth; h = host.clientHeight; sw = stage.clientWidth; sh = stage.clientHeight;
+    if (!w || !h || !sw || !sh) return;
+    const dpr = Math.min(devicePixelRatio, small ? 1.75 : 2, Math.sqrt(5e6 / (w * h)));
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    pu.uAspect.value = camera.aspect;
+    camera.aspect = sw / sh;
+    pu.uAspect.value = w / h;
+    pu.uRadius.value = (0.4 * sh) / h;
     pu.uRes.value.set(w * dpr, h * dpr);
-    pu.uSize.value = h * dpr * 0.112;
-    fu.uSize.value = h * dpr * 0.15;
+    pu.uSize.value = sh * dpr * 0.112;
+    fu.uSize.value = sh * dpr * 0.15;
+    pu.uMax.value = 7 * dpr;
   };
 
   const draw = () => {
@@ -235,17 +243,25 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
     solid.forEach(({ mesh, layer }) => { mesh.position.y = lift(layer) * e; mesh.visible = p < 0.98; });
     mats.forEach((m) => { m.opacity = 1 - p; });
     pu.uExplode.value = e; pu.uScatter.value = now.scatter; pu.uTime.value = time; pu.uAll.value = Math.min(1, p * 1.6); pu.uHover.value = now.hover < 0.03 ? 0 : now.hover;
+    const t = now.above < 0.001 ? 0 : now.above > 0.999 ? 1 : now.above;
+    if (t < 1) place();
     points.visible = p > 0 || now.hover > 0.01;
     fu.uTime.value = time; fu.uLift.value = lift(layers.length - 1) * e; fu.uOpacity.value = 1 - Math.min(1, now.scatter * 4);
 
     // Step back and make room for the labels as the layers separate
     const fit = Math.max(1, 1.02 / camera.aspect);
-    const dist = (20.5 + 10.5 * e) * fit;
-    const tilt = 0.56 - 0.12 * e;
-    camera.position.set(0, Math.sin(tilt) * dist, Math.cos(tilt) * dist);
-    camera.lookAt(0, 0, 0);
-    camera.setViewOffset(w, h, w * 0.165 * e, 0, w, h);
-    group.rotation.y = -0.62 + yaw + (still ? 0 : Math.sin(time * 0.35) * 0.16);
+    const mix = THREE.MathUtils.lerp;
+    key.intensity = mix(1.6, 0.15, t); // less glare once the plate is a background
+    scene.environmentIntensity = mix(1, 0.5, t);
+    const near = (20.5 + 10.5 * e) * fit;
+    const wide = Math.min(4.8, (3.8 * w) / h); // part of the plate that fills the screen from above
+    const over = (wide * sh) / (w * 2 * Math.tan(THREE.MathUtils.degToRad(13)));
+    const dist = near * (over / near) ** t;
+    const tilt = mix(0.56 - 0.12 * e, Math.PI / 2, t);
+    camera.position.set(0, (height * S * t) / 2 + Math.sin(tilt) * dist, Math.cos(tilt) * dist);
+    camera.rotation.set(-tilt, 0, 0);
+    camera.setViewOffset(sw, sh, mix(sw * 0.165 * e - left, (sw - w) / 2, t), mix(-top, (sh - h) / 2, t), w, h);
+    group.rotation.y = (-0.62 + yaw + (still ? 0 : Math.sin(time * 0.35) * 0.16)) * (1 - t);
     group.position.y = -(height * S) / 2;
     group.updateMatrixWorld();
     camera.updateMatrixWorld();
@@ -259,8 +275,8 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
       let x = -1, y = 0;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
         v.set(sx * l.half[0] * S, l.y * S + lift(i) * e, sz * l.half[1] * S).applyMatrix4(group.matrixWorld).project(camera);
-        const px = (v.x * 0.5 + 0.5) * w;
-        if (px > x) { x = px; y = (-v.y * 0.5 + 0.5) * h; }
+        const px = (v.x * 0.5 + 0.5) * w - left;
+        if (px > x) { x = px; y = (-v.y * 0.5 + 0.5) * h - top; }
       }
       at.push({ x, y });
     });
@@ -285,9 +301,10 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
     last = t; time += dt;
     const k = 1 - Math.exp(-dt * 7);
     now.explode += (target - now.explode) * k;
+    now.above += (above - now.above) * k;
     now.scatter += (0 - now.scatter) * (1 - Math.exp(-dt * 1.9));
     // Solid once the particles have landed; the part under the cursor breaks up again
-    if (hovering) {
+    if (hovering && now.above < 0.3) {
       ray.setFromCamera(mouse, camera);
       if (ray.intersectObjects(solid.map((s) => s.mesh), false).length) touched = time;
     }
@@ -310,31 +327,38 @@ export function createStack(stage: HTMLElement, canvas: HTMLCanvasElement, label
   const off = new AbortController();
   const on = { signal: off.signal };
   const move = (e: PointerEvent) => {
-    const r = stage.getBoundingClientRect();
+    if (e.pointerType !== 'mouse' && !drag) return;
+    const r = canvas.getBoundingClientRect();
     mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
     hovering = true;
     if (drag && e.pointerId === drag.id) { yaw = drag.yaw + (e.clientX - drag.x) * 0.008; if (still) draw(); }
   };
-  canvas.addEventListener('pointerdown', (e) => { drag = { id: e.pointerId, x: e.clientX, yaw }; canvas.setPointerCapture(e.pointerId); move(e); }, on);
-  canvas.addEventListener('pointermove', move, on);
+  stage.addEventListener('pointerdown', (e) => { drag = { id: e.pointerId, x: e.clientX, yaw }; stage.setPointerCapture(e.pointerId); move(e); }, on);
   const up = (e: PointerEvent) => { drag = null; if (e.pointerType !== 'mouse') hovering = false; };
-  canvas.addEventListener('pointerup', up, on);
-  canvas.addEventListener('pointercancel', up, on);
-  canvas.addEventListener('pointerleave', () => { hovering = false; }, on);
+  stage.addEventListener('pointerup', up, on);
+  stage.addEventListener('pointercancel', up, on);
+  addEventListener('pointermove', move, on);
+  document.documentElement.addEventListener('pointerleave', () => { hovering = false; }, on);
   document.addEventListener('visibilitychange', run, on);
   const onTheme = () => { theme(); draw(); };
   darkMode.addEventListener('change', onTheme, on);
   const mo = new MutationObserver(onTheme);
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   const io = new IntersectionObserver(([x]) => { onScreen = x.isIntersecting; run(); });
-  io.observe(stage);
-  const ro = new ResizeObserver(() => { resize(); draw(); });
-  ro.observe(stage);
+  io.observe(canvas);
+  const refit = () => { resize(); draw(); };
+  const ro = new ResizeObserver(refit);
+  ro.observe(stage); ro.observe(canvas);
   resize(); draw(); run();
 
   return {
-    set(explode: number) { target = explode; },
-    intro() { if (!still) { now.explode = target; now.particles = 1; now.scatter = 1; } },
+    refit,
+    set(explode: number, fromAbove: number) { target = explode; above = fromAbove; },
+    intro() {
+      if (still) return;
+      now.explode = target; now.above = above;
+      if (!above) { now.particles = 1; now.scatter = 1; }
+    },
     destroy() {
       cancelAnimationFrame(raf); raf = 0; off.abort(); io.disconnect(); mo.disconnect(); ro.disconnect();
       scene.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
