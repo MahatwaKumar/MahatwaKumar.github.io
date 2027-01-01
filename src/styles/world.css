@@ -1,5 +1,5 @@
 /* The home page and the project pages are always dark, so the 3D world and the page around it match */
-:root:root:is(:has(.world), :has(.pworld)) {
+:root:root:is(:has(.world), :has(.pworld), :has(.bench)) {
   color-scheme: dark;
   --bg: #04070c; --bg-alt: #070c13; --surface: #0c131d; --surface-2: #131d2a; --border: #223143; --border-strong: #49617c;
   --text: #eef4f8; --text-muted: #b6c4d2; --text-faint: #98a8b8; --navy: #070d15; --heading: #f2f7fb;
@@ -9,9 +9,9 @@
   --ok: #6fd69c; --ok-bg: #10281b; --warn: #ffc069; --warn-bg: #33230e; --info: #63d6d8; --info-bg: #0e2b30;
   --shadow-sm: none; --shadow: 0 8px 24px -8px rgb(0 0 0 / 0.7); --shadow-lg: 0 20px 40px -12px rgb(0 0 0 / 0.8);
 }
-:root:is(:has(.world), :has(.pworld)) .theme-toggle, .has-world .to-top { display: none; }
-:root:is(:has(.world), :has(.pworld)) .site-header.site-header { background: linear-gradient(rgb(4 7 12 / 0.92), rgb(4 7 12 / 0.8) 68%, rgb(4 7 12 / 0)); border-bottom: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
-:root:is(:has(.world), :has(.pworld)) .site-header .search-trigger.search-trigger { background: rgb(12 22 34 / 0.6); border-color: var(--border-strong); }
+:root:is(:has(.world), :has(.pworld), :has(.bench)) .theme-toggle, .has-world .to-top { display: none; }
+:root:is(:has(.world), :has(.pworld), :has(.bench)) .site-header.site-header { background: linear-gradient(rgb(4 7 12 / 0.92), rgb(4 7 12 / 0.8) 68%, rgb(4 7 12 / 0)); border-bottom: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root:is(:has(.world), :has(.pworld), :has(.bench)) .site-header .search-trigger.search-trigger { background: rgb(12 22 34 / 0.6); border-color: var(--border-strong); }
 :root:is(:has(.world), :has(.pworld)):not(.has-world) .site-header.site-header { background: #04070c; }
 
 /* Darkens the picture carried over from the home page, behind the project page's text */
