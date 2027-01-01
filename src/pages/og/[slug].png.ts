@@ -30,7 +30,7 @@ export const getStaticPaths: GetStaticPaths = async () => {
   return [
     {
       params: { slug: 'home' },
-      props: { title: 'Mahatwa Kumar', kicker: 'Mechanical Engineering · UCLA', sub: 'Thermal design and electronics cooling', image: path.resolve('src/assets/projects/microchannel-package-lid/lid-close-up.png') },
+      props: { title: 'Mahatwa Kumar', kicker: 'Mechanical Engineering · UCLA', sub: 'Thermal design and electronics cooling', image: path.resolve('src/assets/projects/microchannel-package-lid/seamless/lid-close-up.webp') },
     },
     ...(await Promise.all(projects.map(async (p) => ({
       params: { slug: p.data.slug },
@@ -54,8 +54,8 @@ export const GET: APIRoute = async ({ props }) => {
   </svg>`;
 
   const panelW = 520, panelH = 470;
-  const pic = await sharp(image).resize(panelW - 40, panelH - 40, { fit: 'contain', background: '#ffffff' }).toBuffer();
-  const panel = await sharp({ create: { width: panelW, height: panelH, channels: 4, background: '#ffffff' } })
+  const pic = await sharp(image).resize(panelW - 40, panelH - 40, { fit: 'contain', background: '#070d15' }).toBuffer();
+  const panel = await sharp({ create: { width: panelW, height: panelH, channels: 4, background: '#070d15' } })
     .composite([{ input: pic, left: 20, top: 20 }]).png().toBuffer();
   const rounded = await sharp(panel).composite([{
     input: Buffer.from(`<svg width="${panelW}" height="${panelH}"><rect width="${panelW}" height="${panelH}" rx="18" fill="#fff"/></svg>`),

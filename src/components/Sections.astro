@@ -1,0 +1,7 @@
+---
+// Wraps each "## heading" part of a project page in its own section, so the 3D scene can follow the reading.
+const html = await Astro.slots.render('default');
+const parts = html.split(/(?=<h2[\s>])/).filter((p) => p.trim());
+const wrapped = parts.map((p) => (p.startsWith('<h2') ? `<section class="sec">${p}</section>` : `<div class="sec pre">${p}</div>`)).join('');
+---
+<Fragment set:html={wrapped} />

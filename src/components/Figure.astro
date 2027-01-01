@@ -48,10 +48,9 @@ const fullH = Math.round((meta.height * fullW) / meta.width);
   .figure { margin: var(--s6) 0; }
   .figure.wide { max-width: none; }
   .figure a {
-    position: relative; display: block; background: var(--plate); border: 1px solid var(--border); border-radius: var(--radius);
-    overflow: hidden; cursor: zoom-in; padding: var(--s2);
+    position: relative; display: block; cursor: zoom-in; border-radius: var(--radius);
   }
-  .figure :global(img) { width: 100%; height: auto; border-radius: 4px; }
+  .figure :global(img) { width: 100%; height: auto; max-height: 78svh; object-fit: contain; }
   .zoom {
     position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px;
     background: rgb(14 23 38 / 0.72); color: #fff; opacity: 0; transition: opacity 0.2s;

@@ -3,6 +3,7 @@
 // Without 3D (reduced motion, no graphics hardware, no JavaScript) the same sections show as a plain page.
 import { Image, getImage } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
+import '../styles/world.css';
 import Icon from './Icon.astro';
 import ResultGraphic from './ResultGraphic.astro';
 import { site, githubUrl } from '../lib/site';
@@ -22,6 +23,8 @@ const scenes: Record<string, { kind: string; image: ImageMetadata; model?: strin
   'iris-claw': { kind: 'model', image: arm, model: '/models/iris-claw.glb' },
   'gesture-exosuit': { kind: 'model', image: exosuit, model: '/models/gesture-exosuit.glb' },
 };
+// Which part the camera flies into when the project is opened (src/lib/world/dives.ts)
+const dives: Record<string, string> = { 'microchannel-package-lid': 'lid', 'hbm-memory-temperatures': 'hbm', 'ev-battery-cold-plate': 'battery', 'iris-claw': 'arm', 'gesture-exosuit': 'exosuit' };
 // Names of the parts that the lines point to, in the order the world gives their positions
 const parts: Record<string, string[]> = {
   'microchannel-package-lid': ['Fins cut into the copper lid', 'Two processor dies', 'Eight memory stacks'],
@@ -31,7 +34,7 @@ const parts: Record<string, string[]> = {
   'gesture-exosuit': ['Ear pod', 'Elbow brace', 'Hip pack'],
 };
 const shown = projects.filter((p) => scenes[p.data.slug]);
-const panels = await Promise.all(shown.map(async (p) => { const s = scenes[p.data.slug]; return { kind: s.kind, model: s.model, image: (await getImage({ src: s.image, width: 1024, format: 'webp' })).src, open: `p-${p.data.slug}`, href: `/projects/${p.data.slug}/` }; }));
+const panels = await Promise.all(shown.map(async (p) => { const s = scenes[p.data.slug]; return { kind: s.kind, dive: dives[p.data.slug], slug: p.data.slug, model: s.model, image: (await getImage({ src: s.image, width: 1024, format: 'webp' })).src, open: `p-${p.data.slug}`, href: `/projects/${p.data.slug}/` }; }));
 const name = (p: CollectionEntry<'projects'>) => p.data.shortTitle ?? p.data.title;
 const rail = [
   { id: 'start', label: 'Start' }, { id: 'about', label: 'What I do' },
@@ -123,6 +126,7 @@ const rail = [
 
 <script>
   import { navigate } from 'astro:transitions/client';
+  import { handoff } from '../lib/world/handoff';
 
   // Headings rise in line by line: each word goes in its own box, numbered by the line it lands on
   function splitLines(copies: HTMLElement[]) {
@@ -232,6 +236,18 @@ const rail = [
     };
 
     const stop = () => { off.abort(); cancelAnimationFrame(raf); raf = 0; io.disconnect(); ro.disconnect(); world?.destroy(); world = undefined; };
+    // Keep this canvas alive above the next page until that page's own scene is ready to take over
+    const carry = (k: number) => {
+      if (!world) return;
+      const mine = world, box = document.createElement('div'); world = undefined; stop();
+      box.style.cssText = 'position:fixed;inset:0 auto auto 0;z-index:1;pointer-events:none;background:#04070c';
+      box.style.width = `${view.clientWidth}px`; box.style.height = `${view.clientHeight}px`; canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;opacity:1';
+      box.append(canvas); document.documentElement.append(box);
+      let id = 0, before = performance.now(), over = false; const go = (t: number) => { id = requestAnimationFrame(go); mine.step(Math.min((t - before) / 1000, 1 / 30)); before = t; }; id = requestAnimationFrame(go);
+      const release = (fade: number) => { if (over) return; over = true; handoff.live = null; box.style.transition = `opacity ${fade}ms`; box.style.opacity = '0'; setTimeout(() => { cancelAnimationFrame(id); mine.destroy(); box.remove(); }, fade + 30); };
+      handoff.live = { slug: panels[k].slug, drift: () => mine.drift, release, shade() { const d = document.createElement('div'); d.className = 'carry-shade'; box.append(d); } };
+      setTimeout(() => release(400), 12000);
+    };
     const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); });
     const ro = new ResizeObserver(() => { if (!world) return; measure(); world.size(); scroll(true); });
 
@@ -286,8 +302,8 @@ const rail = [
         e.preventDefault(); e.stopPropagation();
         if (root.classList.contains('going')) return;
         document.querySelector<HTMLDialogElement>('dialog[open]')?.close();
-        root.classList.add('going'); world.enter(k);
-        setTimeout(() => navigate(a!.getAttribute('href')!), 820);
+        root.classList.add('going'); world.enter(k); import('../lib/world/project');
+        setTimeout(() => { carry(k); navigate(a!.getAttribute('href')!); }, 1700);
       }, { signal: off.signal, capture: true });
       // Keyboard: bring a section into view when something in it gets focus
       root.addEventListener('focusin', (e) => {
@@ -301,22 +317,6 @@ const rail = [
   document.addEventListener('astro:page-load', init);
 </script>
 
-<style is:global>
-  /* The home page is always dark, so the world and the page around it match */
-  :root:root:has(.world) {
-    color-scheme: dark;
-    --bg: #04070c; --bg-alt: #070c13; --surface: #0c131d; --surface-2: #131d2a; --border: #223143; --border-strong: #49617c;
-    --text: #eef4f8; --text-muted: #b6c4d2; --text-faint: #98a8b8; --navy: #070d15; --heading: #f2f7fb;
-    --accent: #f5a06c; --accent-hover: #ffc09a; --accent-soft: #2c1c13; --accent-contrast: #1d0e05;
-    --teal: #63d6d8; --teal-soft: #0e2b30; --teal-contrast: #04191b; --plate: #f4f6f9;
-    --ok: #6fd69c; --ok-bg: #10281b; --warn: #ffc069; --warn-bg: #33230e; --info: #63d6d8; --info-bg: #0e2b30;
-    --shadow-sm: none; --shadow: 0 8px 24px -8px rgb(0 0 0 / 0.7); --shadow-lg: 0 20px 40px -12px rgb(0 0 0 / 0.8);
-  }
-  :root:has(.world) .theme-toggle, .has-world .to-top { display: none; }
-  :root:has(.world) .site-header.site-header { background: linear-gradient(rgb(4 7 12 / 0.92), rgb(4 7 12 / 0.8) 68%, rgb(4 7 12 / 0)); border-bottom: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
-  :root:has(.world) .site-header .search-trigger.search-trigger { background: rgb(12 22 34 / 0.6); border-color: var(--border-strong); }
-  :root:has(.world):not(.has-world) .site-header.site-header { background: #04070c; }
-</style>
 <style>
   .world { position: relative; }
   .view, .rail, .parts, .apart { display: none; }

@@ -1,13 +1,22 @@
 ---
 import { render, type CollectionEntry } from 'astro:content';
-import { Picture } from 'astro:assets';
+import { Picture, getImage } from 'astro:assets';
+import '../../styles/world.css';
 import Base from '../../layouts/Base.astro';
 import StatusBadge from '../../components/StatusBadge.astro';
 import SoftwareChips from '../../components/SoftwareChips.astro';
 import KeyResults from '../../components/KeyResults.astro';
-import TOC from '../../components/TOC.astro';
+import Sections from '../../components/Sections.astro';
 import DownloadCard from '../../components/DownloadCard.astro';
-import ProjectCard from '../../components/ProjectCard.astro';
+import lid1 from '../../assets/world/lid-1.webp';
+import lid2 from '../../assets/world/lid-2.webp';
+import hbm1 from '../../assets/world/hbm-1.webp';
+import hbm2 from '../../assets/world/hbm-2.webp';
+import hbm3 from '../../assets/world/hbm-3.webp';
+import battery1 from '../../assets/world/battery-1.webp';
+import battery2 from '../../assets/world/battery-2.webp';
+import battery3 from '../../assets/world/battery-3.webp';
+import speed from '../../assets/world/speed-1.webp';
 import Icon from '../../components/Icon.astro';
 import { site } from '../../lib/site';
 import { getProjects } from '../../lib/projects';
@@ -30,13 +39,20 @@ const { project, prev, next, all } = Astro.props;
 const d = project.data;
 const { Content, headings } = await render(project);
 
-const related = all
-  .filter((p) => p.id !== project.id)
-  .map((p) => ({ p, score: p.data.tags.filter((t) => d.tags.includes(t)).length }))
-  .filter((x) => x.score > 0)
-  .sort((a, b) => b.score - a.score || a.p.data.order - b.p.data.order)
-  .slice(0, 3)
-  .map((x) => x.p);
+// Each project's own 3D scene (src/lib/world/project.ts). Projects without one show as a plain dark page.
+const scenes: Record<string, { kind: string; model?: string; maps?: Record<string, ImageMetadata> }> = {
+  'microchannel-package-lid': { kind: 'lid', maps: { map1: lid1, map2: lid2 } },
+  'hbm-memory-temperatures': { kind: 'hbm', maps: { map1: hbm1, map2: hbm2, map3: hbm3 } },
+  'ev-battery-cold-plate': { kind: 'battery', maps: { map1: battery1, map2: battery2, map3: battery3, speed } },
+  'iris-claw': { kind: 'arm', model: '/models/iris-claw.glb' },
+  'gesture-exosuit': { kind: 'exosuit', model: '/models/gesture-exosuit.glb' },
+};
+const own = scenes[d.slug];
+const images = Object.fromEntries(await Promise.all(Object.entries(own?.maps ?? {}).map(async ([k, v]) => [k, (await getImage({ src: v, format: 'webp' })).src])));
+const scene = own && JSON.stringify({ kind: own.kind, model: own.model, images, slug: d.slug });
+const parts = headings.filter((h) => h.depth === 2);
+const rail = [{ id: 'top', label: 'Start' }, ...parts.map((h) => ({ id: h.slug, label: h.text })), { id: 'next', label: 'More projects' }];
+const after = next ?? all[0];
 
 const url = new URL(`/projects/${d.slug}/`, Astro.site).href;
 const jsonLd = {
@@ -54,101 +70,296 @@ const jsonLd = {
 };
 ---
 <Base title={d.title} description={d.summary} ogImage={`/og/${d.slug}.png`} ogType="article" jsonLd={jsonLd}>
-  <div data-reading data-pagefind-body>
-    <header class="phead container">
-      <a class="back" href="/#projects"><Icon name="arrow-left" /> All projects</a>
-      <h1 data-pagefind-meta="title">{d.title}</h1>
-      <div class="meta">
-        <StatusBadge status={d.status} size="md" />
-        <span class="yr">{d.date.getUTCFullYear()}</span>
-        <SoftwareChips items={d.software} />
-      </div>
-      <p class="lead">{d.summary}</p>
-      <div class="quick">
-        {d.model3d && <a class="btn" href="#model-3d"><Icon name="cube" /> 3D model</a>}
-        {d.downloads.map((f) => <a class="btn" href={f.file} download><Icon name="download" /> {f.label}</a>)}
-        <a class="btn" href="#analysis"><Icon name="chart" /> Analysis</a>
-      </div>
-    </header>
+  <div class="pworld" id="pworld" data-scene={scene} data-look={own?.kind}>
+    {scene && <div class="under" aria-hidden="true"><div class="view"><canvas></canvas><div class="shade"></div></div></div>}
+    <div data-reading data-pagefind-body>
+      <header class="phead stop" id="top">
+        <div class="card">
+          <a class="back" href="/#projects"><Icon name="arrow-left" /> All projects</a>
+          <h1 data-pagefind-meta="title">{d.title}</h1>
+          <p class="lead">{d.summary}</p>
+          <div class="meta">
+            <StatusBadge status={d.status} size="md" />
+            <span class="yr">{d.date.getUTCFullYear()}</span>
+            <SoftwareChips items={d.software} />
+          </div>
+          <div class="kr">
+            <h2 class="sr-only">Key results</h2>
+            <KeyResults items={d.keyResults} />
+          </div>
+          <div class="quick">
+            <a class="btn btn-primary" href={`#${parts[0]?.slug}`}>Start reading</a>
+            {scene && <button type="button" class="btn apart" data-apart aria-pressed="false">Take it apart</button>}
+            {d.model3d && <a class="btn" href="#model-3d"><Icon name="cube" /> 3D model</a>}
+            {d.downloads.map((f) => <a class="btn" href={f.file} download><Icon name="download" /> {f.label}</a>)}
+          </div>
+        </div>
+        <div class="flat">
+          <Picture
+            src={d.heroImage}
+            alt={d.heroAlt}
+            formats={['avif', 'webp']} fallbackFormat="webp"
+            widths={[640, 960, 1280].filter((w) => w <= d.heroImage.width)}
+            sizes="(min-width: 860px) 760px, 92vw"
+            loading="lazy"
+          />
+        </div>
+      </header>
 
-    <div class="container hero-wrap">
-      <div class="hero-img">
-        <Picture
-          src={d.heroImage}
-          alt={d.heroAlt}
-          formats={['avif', 'webp']} fallbackFormat="webp"
-          widths={[640, 960, 1280, 1800].filter((w) => w <= d.heroImage.width)}
-          sizes="(min-width: 1260px) 1136px, 94vw"
-          loading="eager"
-          fetchpriority="high"
-          transition:name={`hero-${d.slug}`}
-        />
-      </div>
-      <div class="kr">
-        <h2 class="sr-only">Key results</h2>
-        <KeyResults items={d.keyResults} />
-      </div>
-    </div>
-
-    <div class="container layout">
-      <aside class="side"><TOC headings={headings} /></aside>
       <article class="prose">
-        <Content />
+        <Sections><Content /></Sections>
         <DownloadCard items={d.downloads.map((x) => ({ label: x.label, file: x.file, description: x.description }))} title="Downloads" />
       </article>
     </div>
-  </div>
 
-  <nav class="container pager" aria-label="More projects">
-    {prev ? (
-      <a class="pg prev" href={`/projects/${prev.data.slug}/`}>
-        <span class="k"><Icon name="arrow-left" /> Previous</span><span class="t">{prev.data.shortTitle ?? prev.data.title}</span>
-      </a>
-    ) : <span />}
-    {next ? (
-      <a class="pg next" href={`/projects/${next.data.slug}/`}>
-        <span class="k">Next <Icon name="arrow-right" /></span><span class="t">{next.data.shortTitle ?? next.data.title}</span>
-      </a>
-    ) : <span />}
-  </nav>
-
-  {related.length > 0 && (
-    <section class="container related" aria-labelledby="related-h">
-      <h2 id="related-h">Related projects</h2>
-      <div class="grid">{related.map((p) => <ProjectCard project={p} />)}</div>
+    <section class="stop fin" id="next" aria-labelledby="next-h">
+      <div class="card">
+        <p class="k">Next project</p>
+        <h2 id="next-h"><a href={`/projects/${after.data.slug}/`}>{after.data.shortTitle ?? after.data.title}</a></h2>
+        <p>{after.data.cardSummary}</p>
+        <div class="quick">
+          <a class="btn btn-primary" href={`/projects/${after.data.slug}/`}>Read the next project</a>
+          {prev && <a class="btn" href={`/projects/${prev.data.slug}/`}><Icon name="arrow-left" /> {prev.data.shortTitle ?? prev.data.title}</a>}
+          <a class="btn" href="/#projects">All projects</a>
+        </div>
+      </div>
     </section>
-  )}
+
+    <nav class="rail" aria-label="On this page">
+      <ul>{rail.map((x) => <li><a href={`#${x.id}`}><span>{x.label}</span></a></li>)}</ul>
+    </nav>
+  </div>
 </Base>
 
+<script>
+  import { handoff } from '../../lib/world/handoff';
+
+  function init() {
+    const root = document.getElementById('pworld'), carried = handoff.live;
+    if (!root?.dataset.scene || matchMedia('(prefers-reduced-motion: reduce)').matches || !document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })) { carried?.release(300); return; }
+    if (root.dataset.on) return;
+    root.dataset.on = '1';
+    const { slug, ...scene } = JSON.parse(root.dataset.scene) as { slug: string; kind: import('../../lib/world/project').Kind; model?: string; images: Record<string, string> };
+    const canvas = root.querySelector('canvas')!, view = root.querySelector<HTMLElement>('.view')!, rail = root.querySelector<HTMLElement>('.rail')!, apart = root.querySelector<HTMLButtonElement>('[data-apart]');
+    const stops = [...root.querySelectorAll<HTMLElement>('.phead, .sec:not(.pre), .fin')], links = [...root.querySelectorAll<HTMLAnchorElement>('.rail a')];
+    const off = new AbortController(), on = { signal: off.signal, passive: true };
+    const ramp = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    let world: Awaited<ReturnType<typeof import('../../lib/world/project').createProject>> | undefined;
+    let marks: [number, number][] = [], spans: [number, number][] = [], text: [number, number][] = [], raf = 0, last = 0, current = -1, trip = 0;
+
+    // Scroll position becomes a place along the spine: slow while a section is read, quick between sections
+    const measure = () => {
+      const vh = innerHeight, y = (e: HTMLElement) => e.getBoundingClientRect().top + scrollY, n = stops.length - 1;
+      spans = stops.map((s, k) => [k ? y(s) - vh * 0.5 : 0, k === n ? y(s) + s.offsetHeight : y(s) + s.offsetHeight - vh * 0.55]);
+      text = [...root.querySelectorAll<HTMLElement>('.phead .card, .sec, .downloads, .fin .card')].map((e) => [y(e), y(e) + e.offsetHeight]);
+      marks = spans.flatMap(([a, b], k): [number, number][] => [[a, k ? k - 0.2 : 0], [Math.max(a + 1, k === n ? a + vh * 0.5 : b), k === n ? n : k + 0.2]]);
+    };
+    const scroll = (now = false) => {
+      const y = scrollY, vh = innerHeight; let i = 0; while (i < marks.length - 2 && marks[i + 1][0] < y) i++;
+      const [a, p] = marks[i], [b, q] = marks[i + 1], at = p + (q - p) * Math.max(0, Math.min(1, (y - a) / Math.max(1, b - a)));
+      world?.set(at, now);
+      // The shade is fully there whenever any text is on screen, and lifts once it has gone
+      const read = Math.max(...text.map(([s, e], k) => (k ? ramp(s - vh, s - vh * 0.88, y) : 1) * (k === text.length - 1 ? 1 : 1 - ramp(e - vh * 0.16, e - vh * 0.02, y))));
+      view.style.setProperty('--read', read.toFixed(3)); rail.style.setProperty('--p', Math.min(1, at / (stops.length - 1)).toFixed(4));
+      const n = Math.max(0, Math.min(stops.length - 1, Math.round(at)));
+      if (n !== current) { current = n; links.forEach((l, k) => (k === n ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current'))); }
+    };
+
+    let slow = 0, frames = 0, governing = true;
+    const frame = (t: number) => {
+      raf = requestAnimationFrame(frame);
+      const ms = t - last; if (ms < 10) return; last = t; // no need for more than about 90 frames a second behind text
+      world!.step(Math.min(ms / 1000, 1 / 30));
+      if (governing && ms < 250 && ++frames > 50) { slow += ms; if (frames === 110) { if (slow / 60 > 25) governing = world!.ease(); frames = 0; slow = 0; } }
+    };
+    const run = () => { const go = !!world && !document.hidden; if (go && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); } if (!go && raf) { cancelAnimationFrame(raf); raf = 0; } };
+    const io = new IntersectionObserver((all) => all.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+    const ro = new ResizeObserver(() => { measure(); world?.size(); scroll(); });
+    const stop = () => { off.abort(); cancelAnimationFrame(trip); cancelAnimationFrame(raf); raf = 0; io.disconnect(); ro.disconnect(); world?.destroy(); world = undefined; };
+    const plain = () => { stop(); handoff.live?.release(300); root.classList.remove('live', 'shown'); document.documentElement.classList.remove('has-world'); };
+
+    root.classList.add('live'); document.documentElement.classList.add('has-world');
+    if (carried) { root.classList.add('carried'); carried.shade(); }
+    root.querySelectorAll('.sec > *').forEach((e) => io.observe(e));
+    measure(); scroll(); ro.observe(root); ro.observe(view);
+    if (location.hash.length > 1 && scrollY < 2) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ behavior: 'instant' });
+    addEventListener('scroll', () => scroll(), on);
+
+    // Jump links: the browser's own smooth scroll can be dropped while the 3D model loads, so drive it here
+    const halt = () => { cancelAnimationFrame(trip); trip = 0; };
+    for (const n of ['wheel', 'touchstart', 'keydown'] as const) addEventListener(n, halt, on);
+    root.addEventListener('click', (e) => {
+      const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]'), to = link && document.getElementById(decodeURIComponent(link.hash.slice(1)));
+      if (!to || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault(); halt(); history.replaceState(history.state, '', link.hash);
+      const from = scrollY, t0 = performance.now(), gap = parseFloat(getComputedStyle(to).scrollMarginTop) + (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0);
+      const go = () => {
+        const t = Math.min(1, (performance.now() - t0) / 1100), k = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+        const end = to.id === 'top' ? 0 : to.getBoundingClientRect().top + scrollY - gap; scrollTo({ top: from + (end - from) * k, behavior: 'instant' });
+        trip = t < 1 ? requestAnimationFrame(go) : 0;
+      };
+      go(); if (!to.hasAttribute('tabindex')) to.tabIndex = -1; to.focus({ preventScroll: true });
+    }, { signal: off.signal });
+
+    const load = async () => {
+      try {
+        const { createProject } = await import('../../lib/world/project');
+        if (off.signal.aborted) return;
+        const lite = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
+        const made = await createProject(canvas, { ...scene, lite, stops: stops.length, arrive: scrollY < innerHeight * 0.5 });
+        if (off.signal.aborted) { made.destroy(); return; }
+        world = made;
+      } catch { plain(); return; }
+      measure(); scroll(true);
+      // Take over from the home page's picture at the same view
+      const live = handoff.live; if (live) world.drift(live.slug === slug ? live.drift() : 0);
+      world.step(0.0001); root.classList.add('shown'); live?.release(700); run();
+      canvas.addEventListener('webglcontextlost', plain, on);
+      document.addEventListener('visibilitychange', run, on);
+      addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') world?.move((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); }, on);
+      // Drag the scene to turn the part
+      let grip: { x: number; t: number } | null = null;
+      root.addEventListener('pointerdown', (e) => { if (e.button || e.pointerType !== 'mouse' || (e.target as Element).closest('.card, .sec > *, .downloads, a, button')) return; grip = { x: e.clientX, t: e.timeStamp }; world?.hold(true); root.classList.add('grab'); e.preventDefault(); }, { signal: off.signal });
+      addEventListener('pointermove', (e) => { if (!grip) return; world?.drag(e.clientX - grip.x, (e.timeStamp - grip.t) / 1000); grip = { x: e.clientX, t: e.timeStamp }; }, on);
+      for (const n of ['pointerup', 'pointercancel'] as const) addEventListener(n, () => { grip = null; world?.hold(false); root.classList.remove('grab'); }, on);
+      apart?.addEventListener('click', () => { const go = apart.getAttribute('aria-pressed') !== 'true'; apart.setAttribute('aria-pressed', String(go)); apart.textContent = go ? 'Put it together' : 'Take it apart'; world?.explode(go); }, { signal: off.signal });
+    };
+    if (document.readyState === 'complete') load(); else addEventListener('load', load, { once: true, signal: off.signal });
+    document.addEventListener('astro:before-swap', () => { stop(); handoff.live?.release(200); document.documentElement.classList.remove('has-world'); }, { once: true });
+  }
+  document.addEventListener('astro:page-load', init);
+</script>
+
 <style>
+  .pworld { position: relative; }
+  .rail, .apart { display: none; }
+  .phead, .prose, .fin { max-width: 860px; margin-inline: auto; padding-inline: var(--s4); }
   .phead { padding-top: var(--s6); }
-  .back { display: flex; width: fit-content; align-items: center; gap: var(--s2); min-height: 44px; color: var(--text-muted); text-decoration: none; font-size: var(--fs-sm); margin-bottom: var(--s3); }
+  .back { display: flex; width: fit-content; align-items: center; gap: var(--s2); min-height: 44px; color: var(--text-muted); text-decoration: none; font-size: var(--fs-sm); margin-bottom: var(--s2); }
   .back :global(svg) { width: 16px; height: 16px; }
   .back:hover { color: var(--accent); }
-  h1 { font-size: var(--fs-3xl); max-width: 22ch; margin-bottom: var(--s4); }
+  h1 { font-size: clamp(1.75rem, 1.2rem + 2vw, 2.8rem); line-height: 1.1; margin-bottom: var(--s4); }
   .yr { font-size: var(--fs-sm); color: var(--text-muted); }
-  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-bottom: var(--s5); }
-  .lead { max-width: 72ch; }
-  .quick { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s5) 0 var(--s6); }
-  .hero-wrap { display: grid; gap: var(--s5); }
-  .hero-img { border-radius: var(--radius-lg); overflow: hidden; border: 1px solid var(--border); background: var(--plate); max-height: 640px; }
-  .hero-img :global(img) { width: 100%; height: 100%; max-height: 640px; object-fit: contain; }
-  .layout { display: grid; gap: var(--s5); margin-top: var(--s6); }
-  @media (min-width: 1100px) {
-    .layout { grid-template-columns: 220px minmax(0, 1fr); gap: var(--s8); }
-    .side { position: relative; }
-    .side :global(.toc) { position: sticky; top: calc(var(--header-h) + var(--s5)); max-height: calc(100svh - var(--header-h) - 48px); overflow: auto; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s4) 0; }
+  .lead { max-width: 64ch; margin: 0; font-size: 1.1rem; color: #d2dde6; }
+  .quick { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s5); }
+  .quick .btn:not(.btn-primary) { --btn-bg: rgb(12 22 34 / 0.6); }
+  .flat { margin: var(--s6) 0; }
+  .flat :global(img) { width: 100%; max-height: 560px; object-fit: contain; }
+  .k { margin: 0 0 var(--s2); font-size: var(--fs-sm); font-weight: 600; color: var(--teal); }
+  .fin { padding-block: var(--s8); }
+  .fin h2 { font-size: clamp(1.7rem, 1.2rem + 2vw, 2.7rem); margin-bottom: var(--s3); }
+  .fin h2 a { color: inherit; text-decoration: none; }
+  .fin h2 a:hover { color: var(--accent); }
+
+  /* Results sit straight on the page: a light rule above each, no boxes */
+  .kr :global(.results) { background: none; border: 0; border-radius: 0; overflow: visible; gap: var(--s4) var(--s5); grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); }
+  .kr :global(.result) { background: none; padding: var(--s3) 0 0; border-top: 1px solid rgb(150 215 235 / 0.35); }
+  .kr :global(.num) { font-size: clamp(1.3rem, 1rem + 0.9vw, 1.75rem); }
+  .kr :global(.label) { margin-top: 4px; font-size: var(--fs-xs); }
+  .kr :global(.qual) { margin-top: 4px; }
+
+  .prose :global(h2) { margin: 0 0 var(--s5); padding: 0; font-size: clamp(1.9rem, 1.3rem + 2.4vw, 3.1rem); line-height: 1.08; letter-spacing: -0.03em; }
+  .prose :global(h3) { margin-top: var(--s7); }
+  .prose :global(.sec) { padding-block: var(--s7); scroll-margin-top: 0; }
+  .prose :global(.sec > :is(p, ul, ol, h3)) { max-width: var(--measure); }
+  .prose :global(.sec p), .prose :global(.sec li) { color: #d6e0e9; }
+  .prose :global(.sec strong) { color: #fff; }
+  .prose :global(:is(.table-wrap, .downloads)) { background: none; border: 0; }
+  .prose :global(th) { color: var(--teal); }
+  .prose :global(:is(th, td)) { border-bottom-color: rgb(150 200 230 / 0.2); }
+  .prose :global(.downloads) { padding-inline: 0; box-shadow: none; }
+  .prose :global(.downloads a) { background: none; }
+  .prose :global(.note) { background: none; border-left: 2px solid var(--teal); border-radius: 0; padding-block: var(--s1); }
+
+  /* With the 3D scene running */
+  .live { margin-top: calc(-1 * var(--header-h)); }
+  .under { position: absolute; inset: 0; display: none; }
+  .live .under { display: block; }
+  .view { position: sticky; top: 0; height: 100svh; overflow: hidden; background: #04070c; }
+  .view canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; }
+  .carried .view canvas { transition: none; }
+  .shown .view canvas { opacity: 1; }
+  .shade { position: absolute; inset: 0; opacity: var(--read, 1); background: linear-gradient(90deg, rgb(var(--tint, 3 6 10) / 0.95), rgb(var(--tint, 3 6 10) / 0.92) 53%, rgb(var(--tint, 3 6 10) / 0.72) 61%, transparent 80%); }
+  .live .flat { display: none; }
+  .live .apart { display: inline-flex; }
+  .live :global([tabindex='-1']:focus) { outline: none; }
+  .live.grab, .live.grab :global(*) { cursor: grabbing; user-select: none; }
+  .live :is(.card, .prose) { position: relative; z-index: 2; } /* above the carried-over picture */
+  .live .phead, .live .prose, .live .fin { max-width: none; margin: 0; padding: 0 0 0 clamp(5rem, 6.5vw, 8rem); pointer-events: none; }
+  .live .phead { min-height: 100svh; display: grid; align-content: center; padding-top: calc(var(--header-h) + var(--s4)); padding-bottom: var(--s5); }
+  .live :is(.phead, .fin) .card { width: min(660px, 48vw); pointer-events: auto; animation: rise 0.9s cubic-bezier(.2,.8,.2,1) backwards; }
+  @keyframes rise { from { opacity: 0; transform: translateY(28px); } }
+  .live .prose { overflow-x: clip; } /* text that slides in must not widen the page */
+  .live .card { background: none; border: 0; box-shadow: none; }
+  .live .prose :global(:is(.sec, .downloads)) { width: min(780px, 52vw); }
+  .live .prose :global(.sec) { padding-block: 0; margin-top: 135svh; }
+  .live .prose :global(:is(.sec > *, .downloads)) { pointer-events: auto; }
+  .live .prose :global(.pre) { margin-top: 12svh; }
+  .live .prose :global(.sec h2) { scroll-margin-top: 20svh; }
+  .live .prose :global(.sec > *) { opacity: 0; transform: translateY(26px); }
+  .live .prose :global(.sec > .in) { opacity: 1; transform: none; transition: opacity 0.7s, transform 0.8s cubic-bezier(.2,.8,.2,1); }
+  .live .prose :global(.sec > :is(:focus-within, :target)) { opacity: 1; transform: none; }
+  .live .fin { min-height: 100svh; margin-top: 135svh; display: grid; align-content: center; }
+
+  .live .rail { display: block; position: fixed; left: 24px; top: 50%; z-index: 4; height: min(52vh, 420px); transform: translateY(-50%); }
+  .rail::before, .rail::after { content: ''; position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; border-radius: 3px; }
+  .rail::before { background: rgb(160 205 230 / 0.16); box-shadow: inset 0 0 0 1px rgb(190 230 255 / 0.3); }
+  .rail::after { background: linear-gradient(#25b8ff, #8a4dff 50%, #ff7a2a); clip-path: inset(0 0 calc(100% - var(--p, 0) * 100%) 0 round 3px); }
+  .rail ul { position: relative; z-index: 1; height: 100%; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: space-between; }
+  .rail li { height: 0; display: flex; align-items: center; }
+  .rail a { position: relative; flex: none; width: 32px; height: 32px; margin-left: -16px; display: grid; place-items: center; color: #fff; text-decoration: none; }
+  .rail a::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #0a1420; box-shadow: 0 0 0 1.5px #a9c6d8; transition: transform 0.25s, background 0.25s; }
+  .rail a[aria-current]::after { transform: scale(1.5); background: #fff; }
+  .rail span { position: absolute; left: 34px; padding: 4px 10px; border-radius: var(--radius-sm); background: rgb(6 12 19 / 0.95); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .rail a:hover span, .rail a:focus-visible span { opacity: 1; }
+
+  /* ---- Each project's own colours, rail and way of bringing text in ---- */
+  [data-look='lid'] { --accent: #ffa264; --accent-hover: #ffc39b; --teal: #ffb58a; --c1: #8fd0ff; --a: #3fb4ff; --b: #ff7a2a; --tint: 9 4 2; }
+  [data-look='hbm'] { --accent: #ff8fa3; --accent-hover: #ffb9c5; --accent-contrast: #23040b; --teal: #b9a6ff; --a: #7a5cff; --b: #ff4f5e; --tint: 5 3 13; }
+  [data-look='battery'] { --accent: #ff9a66; --accent-hover: #ffc1a0; --teal: #7fe9dc; --a: #7fe9dc; --b: #ff8648; --tint: 1 11 13; }
+  [data-look='arm'] { --accent: #ffc05c; --accent-hover: #ffd894; --accent-contrast: #1f1402; --teal: #ffc05c; --a: #ffc05c; --b: #ffc05c; --tint: 8 9 11; }
+  [data-look='exosuit'] { --accent: #8dffc8; --accent-hover: #c2ffe2; --accent-contrast: #03190f; --teal: #ff9db2; --a: #8dffc8; --b: #ff7f9c; --tint: 11 4 10; }
+  [data-look] .rail::after { background: linear-gradient(var(--a), var(--b)); }
+  [data-look] .rail a::after { box-shadow: 0 0 0 1.5px var(--a); }
+  [data-look='lid'] .rail a::after { width: 22px; height: 4px; border-radius: 1px; }
+  [data-look='hbm'] .rail a::after { width: 14px; height: 14px; border-radius: 2px; }
+  [data-look='battery'] .rail::before, [data-look='battery'] .rail::after { left: -5px; width: 10px; border-radius: 5px; }
+  [data-look='battery'] .rail::after { clip-path: inset(0 0 calc(100% - var(--p, 0) * 100%) 0 round 5px); }
+  [data-look='arm'] .rail::before, [data-look='arm'] .rail::after { left: -1px; width: 2px; }
+  [data-look='arm'] .rail a::after { width: 11px; height: 11px; border-radius: 0; rotate: 45deg; }
+  [data-look='exosuit'] .rail::before, [data-look='exosuit'] .rail::after { left: -1px; width: 2px; }
+  [data-look='exosuit'] .rail a::after { width: 3px; height: 16px; border-radius: 2px; box-shadow: 0 0 0 1px var(--a), -7px 0 0 -0.5px var(--a), 7px 0 0 -0.5px var(--a); }
+  .live[data-look='lid'] .prose :global(.sec > *) { transform: none; clip-path: inset(-20px 100% -20px -20px); }
+  .live[data-look='lid'] .prose :global(.sec > .in) { clip-path: inset(-20px -20px -20px -20px); transition: opacity 0.3s, clip-path 0.9s cubic-bezier(.3,.7,.2,1); }
+  .live[data-look='hbm'] .prose :global(.sec > *) { transform: translateY(-40px); }
+  .live[data-look='hbm'] .prose :global(.sec > .in) { transform: none; transition: opacity 0.25s, transform 0.45s cubic-bezier(.2,1.2,.4,1); }
+  .live[data-look='battery'] .prose :global(.sec > *) { transform: translateX(60px); }
+  .live[data-look='battery'] .prose :global(.sec > .in) { transform: none; transition: opacity 1s, transform 1.3s cubic-bezier(.16,.8,.2,1); }
+  .live[data-look='arm'] .prose :global(.sec > *) { transform: translateX(-36px); }
+  .live[data-look='arm'] .prose :global(.sec > .in) { transform: none; transition: opacity 0.35s, transform 0.55s cubic-bezier(.65,0,.35,1); }
+  .live[data-look='exosuit'] .prose :global(.sec > *) { transform: none; }
+  .live[data-look='exosuit'] .prose :global(.sec > .in) { animation: taps 0.75s both; }
+  @keyframes taps { 0%, 22%, 52% { opacity: 0.05; } 12%, 40% { opacity: 0.6; } 100% { opacity: 1; } }
+
+  @media (max-height: 760px) and (min-width: 900px) {
+    .live h1 { font-size: 1.9rem; }
+    .live .lead { font-size: 1rem; }
+    .live .meta { margin: var(--s3) 0; }
+    .live .quick { margin-top: var(--s4); }
   }
-  article.prose { max-width: 860px; min-width: 0; }
-  article.prose :global(> p), article.prose :global(> ul), article.prose :global(> ol), article.prose :global(> h2), article.prose :global(> h3) { max-width: var(--measure); }
-  .pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); margin-top: var(--s8); padding-top: var(--s6); border-top: 1px solid var(--border); }
-  .pg { display: flex; flex-direction: column; gap: 4px; padding: var(--s4); border: 1px solid var(--border); border-radius: var(--radius); text-decoration: none; background: var(--surface); min-height: 44px; }
-  .pg:hover { border-color: var(--accent); }
-  .next { text-align: right; align-items: flex-end; }
-  .k { display: inline-flex; align-items: center; gap: 6px; font: 600 var(--fs-sm) var(--font-sans); color: var(--text-muted); }
-  .k :global(svg) { width: 14px; height: 14px; }
-  .t { color: var(--text); font-weight: 600; }
-  .related { margin-top: var(--s8); }
-  .related h2 { font-size: var(--fs-xl); }
-  .grid { display: grid; gap: var(--s5); grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+  @media (max-width: 899px), (max-aspect-ratio: 1 / 1) {
+    .shade { background: rgb(var(--tint, 3 6 10) / 0.88); }
+    .live .phead, .live .prose, .live .fin { padding-inline: var(--s4); }
+    .live .phead { align-content: end; }
+    .live :is(.phead, .fin) .card, .live .prose :global(:is(.sec, .downloads)) { width: 100%; max-width: 720px; margin-inline: auto; }
+    .live .phead { min-height: 130svh; }
+    .live .prose :global(.sec), .live .fin { margin-top: 120svh; }
+    .live .rail { left: 0; top: var(--header-h); height: 3px; width: 100%; transform: none; }
+    .rail ul { display: none; }
+    .rail::before, .rail::after { left: 0; width: 100%; border-radius: 0; box-shadow: none; }
+    .pworld.live .rail::before, .pworld.live .rail::after { left: 0; width: 100%; border-radius: 0; }
+    .pworld.live .rail::after { background: linear-gradient(90deg, var(--a, #25b8ff), var(--b, #ff7a2a)); clip-path: inset(0 calc(100% - var(--p, 0) * 100%) 0 0); }
+    .kr :global(.results) { grid-template-columns: 1fr 1fr; }
+  }
 </style>

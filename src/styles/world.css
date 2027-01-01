@@ -1,0 +1,21 @@
+/* The home page and the project pages are always dark, so the 3D world and the page around it match */
+:root:root:is(:has(.world), :has(.pworld)) {
+  color-scheme: dark;
+  --bg: #04070c; --bg-alt: #070c13; --surface: #0c131d; --surface-2: #131d2a; --border: #223143; --border-strong: #49617c;
+  --text: #eef4f8; --text-muted: #b6c4d2; --text-faint: #98a8b8; --navy: #070d15; --heading: #f2f7fb;
+  --accent: #f5a06c; --accent-hover: #ffc09a; --accent-soft: #2c1c13; --accent-contrast: #1d0e05;
+  --teal: #63d6d8; --teal-soft: #0e2b30; --teal-contrast: #04191b; --plate: #070d15;
+  --c1: #7fb6f5; --c2: #f5a06c; --c3: #63d6d8; --c4: #c79bff; --c5: #f2cc4b; --c6: #a8b3c7;
+  --ok: #6fd69c; --ok-bg: #10281b; --warn: #ffc069; --warn-bg: #33230e; --info: #63d6d8; --info-bg: #0e2b30;
+  --shadow-sm: none; --shadow: 0 8px 24px -8px rgb(0 0 0 / 0.7); --shadow-lg: 0 20px 40px -12px rgb(0 0 0 / 0.8);
+}
+:root:is(:has(.world), :has(.pworld)) .theme-toggle, .has-world .to-top { display: none; }
+:root:is(:has(.world), :has(.pworld)) .site-header.site-header { background: linear-gradient(rgb(4 7 12 / 0.92), rgb(4 7 12 / 0.8) 68%, rgb(4 7 12 / 0)); border-bottom: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root:is(:has(.world), :has(.pworld)) .site-header .search-trigger.search-trigger { background: rgb(12 22 34 / 0.6); border-color: var(--border-strong); }
+:root:is(:has(.world), :has(.pworld)):not(.has-world) .site-header.site-header { background: #04070c; }
+
+/* Darkens the picture carried over from the home page, behind the project page's text */
+.carry-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(3 6 10 / 0.95), rgb(3 6 10 / 0.92) 53%, rgb(3 6 10 / 0.72) 61%, transparent 80%); animation: carry-shade 0.35s both; }
+@keyframes carry-shade { from { opacity: 0; } }
+@media (max-width: 899px), (max-aspect-ratio: 1 / 1) { .carry-shade { background: rgb(3 6 10 / 0.88); } }
+:root:has(.pworld) .site-header.site-header { background: linear-gradient(rgb(4 6 9 / 0.97) 82%, rgb(4 6 9 / 0)); }
