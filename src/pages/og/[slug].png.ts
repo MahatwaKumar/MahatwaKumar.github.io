@@ -1,3 +1,4 @@
+// Colours match the site palette in src/styles/global.css.
 // Generates a 1200×630 Open Graph image per page at build time: title + hero image.
 import type { APIRoute, GetStaticPaths } from 'astro';
 import { getProjects } from '../../lib/projects';
@@ -43,13 +44,13 @@ export const GET: APIRoute = async ({ props }) => {
   const lines = wrap(title, 22).slice(0, 4);
   const titleSvg = lines.map((l, i) => `<text x="64" y="${210 + i * 62}" font-size="52" font-weight="700" fill="#ffffff">${esc(l)}</text>`).join('');
   const svg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" font-family="Inter, 'Segoe UI', Arial, Helvetica, sans-serif">
-    <rect width="${W}" height="${H}" fill="#0b1020"/>
-    <rect x="0" y="0" width="12" height="${H}" fill="#7ea6ff"/>
-    <rect x="64" y="72" width="54" height="54" rx="10" fill="#1747c2"/>
+    <rect width="${W}" height="${H}" fill="#12355b"/>
+    <rect x="0" y="0" width="12" height="${H}" fill="#b3501f"/>
+    <rect x="64" y="72" width="54" height="54" rx="10" fill="#b3501f"/>
     <text x="91" y="108" font-size="24" font-weight="700" fill="#ffffff" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">MK</text>
-    <text x="136" y="108" font-size="22" font-weight="600" fill="#a8b3c7">${esc(kicker)}</text>
+    <text x="136" y="108" font-size="22" font-weight="600" fill="#d3dfec">${esc(kicker)}</text>
     ${titleSvg}
-    <text x="64" y="${Math.min(560, 230 + lines.length * 62 + 24)}" font-size="24" fill="#7ea6ff" font-family="Consolas, 'DejaVu Sans Mono', monospace">${esc(sub)}</text>
+    <text x="64" y="${Math.min(560, 230 + lines.length * 62 + 24)}" font-size="24" fill="#7fe0d6" font-family="Consolas, 'DejaVu Sans Mono', monospace">${esc(sub)}</text>
   </svg>`;
 
   const panelW = 520, panelH = 470;

@@ -6,7 +6,7 @@ const path = Astro.url.pathname;
 const isProjects = path.startsWith('/projects/');
 const isAbout = path.startsWith('/about');
 ---
-<header class="site-header" transition:persist="header">
+<header class="site-header on-navy" transition:persist="header">
   <div class="container bar">
     <a class="brand" href="/" aria-label={`${site.name}, home`}>
       <span class="mono-mark" aria-hidden="true">MK</span>
@@ -45,7 +45,7 @@ const isAbout = path.startsWith('/about');
 <style>
   .site-header {
     position: sticky; top: 0; z-index: 100; height: var(--header-h);
-    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    background: color-mix(in srgb, var(--bg) 100%, transparent);
     backdrop-filter: saturate(1.6) blur(12px); -webkit-backdrop-filter: saturate(1.6) blur(12px);
     border-bottom: 1px solid var(--border);
   }
@@ -53,7 +53,7 @@ const isAbout = path.startsWith('/about');
   .brand { display: inline-flex; align-items: center; gap: var(--s3); color: var(--text); text-decoration: none; font-weight: 650; min-height: 44px; }
   .mono-mark {
     display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px;
-    background: var(--accent); color: var(--accent-contrast); font: 700 0.85rem/1 var(--font-mono); letter-spacing: -0.02em;
+    background: #b3501f; color: #fff; font: 700 0.85rem/1 var(--font-mono); letter-spacing: -0.02em;
   }
   nav { display: flex; gap: var(--s1); margin-left: auto; }
   nav a {

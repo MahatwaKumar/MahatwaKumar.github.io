@@ -162,20 +162,20 @@ const pins = Array.from({ length: 9 }, (_, r) => Array.from({ length: 22 }, (_, 
   .stage { display: flex; flex-direction: column; gap: var(--s4); justify-content: center; }
   svg[role='img'] { width: 100%; height: auto; display: block; }
   /* Same dark plate in both themes, so the water stays visible on hot and cold cells */
-  .plate { fill: #18223a; stroke: #33415f; }
+  .plate { fill: #12304f; stroke: #33415f; }
   .cells { fill: #3b4a6b; transition: fill 0.8s var(--ease); }
-  .flow path { fill: none; stroke: #bcd4ff; stroke-width: 4; stroke-linejoin: round; stroke-dasharray: 10 8; animation: flow var(--dur, 2s) linear infinite; }
-  .flow circle { fill: #18223a; stroke: #7f8fae; }
+  .flow path { fill: none; stroke: #7fe0d6; stroke-width: 4; stroke-linejoin: round; stroke-dasharray: 10 8; animation: flow var(--dur, 2s) linear infinite; }
+  .flow circle { fill: #12304f; stroke: #7f8fae; }
   .flow[hidden] { display: none; }
   @keyframes flow { to { stroke-dashoffset: -72; } }
   @media (prefers-reduced-motion: reduce) { .flow path { animation: none; } .cells { transition: none; } }
   .read { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin: 0; }
   .read div { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s3) var(--s4); }
   .read dt { color: var(--text-muted); font-size: var(--fs-sm); }
-  .read dd { margin: 0; font: 600 var(--fs-xl)/1.3 var(--font-mono); }
+  .read dd { margin: 0; color: var(--heading); font: 600 var(--fs-xl)/1.3 var(--font-mono); }
   .rounds { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s4); }
   .rounds button { min-height: 44px; padding: 0 var(--s4); border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); font: 600 var(--fs-sm) var(--font-sans); cursor: pointer; }
-  .rounds button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+  .rounds button[aria-pressed='true'] { background: var(--teal); border-color: var(--teal); color: var(--teal-contrast); }
   .rounds button[data-done]::after { content: ' ✓'; }
   .goal { margin: 0 0 var(--s4); }
   fieldset { border: 0; margin: 0 0 var(--s4); padding: 0; min-width: 0; }
@@ -186,11 +186,11 @@ const pins = Array.from({ length: 9 }, (_, r) => Array.from({ length: 22 }, (_, 
   .opts label { position: relative; cursor: pointer; }
   .opts span { display: flex; flex-direction: column; height: 100%; min-height: 44px; padding: var(--s3); border: 1px solid var(--border-strong); border-radius: var(--radius); font-size: var(--fs-sm); }
   .opts small { color: var(--text-muted); font-size: var(--fs-xs); }
-  .opts input:checked + span { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
-  .opts input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .opts input:checked + span { border-color: var(--teal); background: var(--teal-soft); box-shadow: inset 0 0 0 1px var(--teal); }
+  .opts input:focus-visible + span { outline: 3px solid var(--teal); outline-offset: 2px; }
   .flowlab { display: flex; justify-content: space-between; }
   .flowlab output { font-family: var(--font-mono); }
-  input[type='range'] { width: 100%; min-height: 32px; accent-color: var(--accent); margin: 0 0 var(--s4); }
+  input[type='range'] { width: 100%; min-height: 32px; accent-color: var(--teal); margin: 0 0 var(--s4); }
   .msg { min-height: 3.2em; margin: var(--s3) 0 0; font-weight: 600; font-size: var(--fs-sm); }
   .game[data-result='hot'] .msg { color: var(--warn); }
   .game[data-result='best'] .msg { color: var(--ok); }

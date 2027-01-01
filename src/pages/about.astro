@@ -132,7 +132,7 @@ const resumeKb = Math.round(fs.statSync(path.join(process.cwd(), 'public/resume.
   }
   .block { margin-top: var(--s8); }
   .block h2 { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-xl); }
-  .block h2 :global(svg) { width: 24px; height: 24px; color: var(--accent); }
+  .block h2 :global(svg) { width: 24px; height: 24px; color: var(--teal); }
   .card.edu, .card.pad { padding: var(--s5); }
   .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s3); }
   .row h3 { margin-bottom: var(--s1); font-size: var(--fs-lg); }
@@ -146,9 +146,9 @@ const resumeKb = Math.round(fs.statSync(path.join(process.cwd(), 'public/resume.
     .timeline::before { content: ''; position: absolute; left: 150px; top: 8px; bottom: 8px; width: 2px; background: var(--border); }
     .timeline > li { grid-template-columns: 130px 1fr; gap: var(--s7); }
     .when { text-align: right; padding-top: var(--s5); position: relative; }
-    .when::after { content: ''; position: absolute; right: -27px; top: calc(var(--s5) + 6px); width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--bg); }
+    .when::after { content: ''; position: absolute; right: -27px; top: calc(var(--s5) + 6px); width: 12px; height: 12px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 4px var(--bg); }
   }
-  .when { font-size: var(--fs-sm); color: var(--accent); font-weight: 600; }
+  .when { font-size: var(--fs-sm); color: var(--teal); font-weight: 600; }
   .item { padding: var(--s5); }
   .item h3 { font-size: var(--fs-base); margin-bottom: var(--s1); }
   .org { font-weight: 550; margin-bottom: var(--s3); font-size: var(--fs-sm); }
