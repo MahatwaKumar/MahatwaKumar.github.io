@@ -14,7 +14,7 @@ const fullW = Math.min(meta.width, 2400);
 const full = await getImage({ src: meta, width: fullW, format: 'webp', quality: 85 });
 const fullH = Math.round((meta.height * fullW) / meta.width);
 ---
-<figure class:list={['figure', size, 'reveal']}>
+<figure class:list={['figure', size]}>
   <a
     class="pswp-item"
     href={full.src}

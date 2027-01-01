@@ -13,7 +13,7 @@ interface Props {
 }
 const { src, poster, title, caption, width, height, duration, sound = false, credit } = Astro.props;
 ---
-<figure class="video reveal">
+<figure class="video">
   <div class="frame" style={`aspect-ratio: ${width} / ${height}`}>
     <video controls playsinline preload="none" poster={poster} width={width} height={height} aria-label={title}>
       <source src={src} type="video/mp4" />

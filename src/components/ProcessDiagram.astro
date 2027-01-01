@@ -4,11 +4,11 @@ interface Step { title: string; detail: string; tool?: string; planned?: boolean
 interface Props { steps: Step[]; loop?: string; label?: string }
 const { steps, loop, label = 'My engineering process' } = Astro.props;
 ---
-<figure class="process reveal" aria-label={label}>
+<figure class="process" aria-label={label}>
   <ol>
     {steps.map((s, i) => (
       <li class:list={{ planned: s.planned }}>
-        <span class="n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+        <span class="n" aria-hidden="true">{i + 1}</span>
         <span class="t">{s.title}{s.planned && <span class="sr-only"> (planned)</span>}</span>
         <span class="d">{s.detail}</span>
         {s.tool && <span class="tool">{s.tool}</span>}
@@ -42,10 +42,10 @@ const { steps, loop, label = 'My engineering process' } = Astro.props;
     border: 1.5px solid var(--border-strong); border-radius: var(--radius);
   }
   li.planned { border-style: dashed; background: transparent; }
-  .n { font: 600 var(--fs-xs) var(--font-mono); color: var(--teal); }
+  .n { font: 650 var(--fs-sm) var(--font-sans); color: var(--teal); }
   .t { font-weight: 650; line-height: 1.3; }
   .d { font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.45; }
-  .tool { margin-top: auto; padding-top: var(--s2); font: 500 var(--fs-xs) var(--font-mono); color: var(--text-faint); }
+  .tool { margin-top: auto; padding-top: var(--s2); font: 500 var(--fs-xs) var(--font-sans); color: var(--text-faint); }
   .loop { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s3); font-size: var(--fs-sm); color: var(--text-muted); }
   .loop svg { width: 18px; height: 18px; color: var(--teal); flex: none; }
   .legend { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-xs); color: var(--text-faint); margin: var(--s2) 0 0; }

@@ -42,7 +42,7 @@ const items = Astro.props.headings.filter((h) => h.depth === 2);
   .toc { font-size: var(--fs-sm); }
   summary {
     cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 44px;
-    font: 600 var(--fs-xs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted);
+    font: 650 var(--fs-sm) var(--font-sans); color: var(--heading);
   }
   summary::-webkit-details-marker { display: none; }
   summary::after { content: '+'; font-size: 1rem; }
@@ -53,7 +53,7 @@ const items = Astro.props.headings.filter((h) => h.depth === 2);
     text-decoration: none; line-height: 1.35;
   }
   a:hover { color: var(--text); }
-  a[aria-current='true'] { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
+  a[aria-current='true'] { color: var(--accent); border-left-color: var(--accent); }
   @media (max-width: 1099px) {
     .toc { position: sticky; top: var(--header-h); z-index: 50; margin: 0 calc(-1 * var(--s4)); padding: 0 var(--s4);
       background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }

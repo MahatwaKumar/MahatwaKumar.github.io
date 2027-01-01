@@ -31,13 +31,14 @@ const numeric = (v: string) => /^-?[\d,]+(\.\d+)?$/.test(v.replace(/^[+−-]/, (
   .result { background: var(--surface); padding: var(--s5); display: flex; flex-direction: column; }
   .label { order: 2; color: var(--text-muted); font-size: var(--fs-sm); line-height: 1.4; margin-top: var(--s2); }
   .value { order: 1; margin: 0; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-  .num { font: 600 clamp(1.6rem, 1.2rem + 1.6vw, 2.25rem)/1.1 var(--font-mono); letter-spacing: -0.03em; color: var(--card, var(--teal)); font-variant-numeric: tabular-nums; }
-  .unit { font: 500 var(--fs-base) var(--font-mono); color: var(--text-muted); }
-  .qual { order: 3; margin: var(--s2) 0 0; font: 500 var(--fs-xs) var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--teal); }
+  .num { font: 600 clamp(1.6rem, 1.2rem + 1.6vw, 2.25rem)/1.1 var(--font-sans); letter-spacing: -0.02em; color: var(--teal); font-variant-numeric: tabular-nums; }
+  .unit { font: 500 var(--fs-base) var(--font-sans); color: var(--text-muted); }
+  .qual { order: 3; margin: var(--s2) 0 0; font: 500 var(--fs-xs) var(--font-sans); color: var(--teal); }
   .compact { grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: var(--radius); }
   .compact .result { padding: var(--s3); }
   .compact .num { font-size: 1.4rem; }
   .compact .unit { font-size: var(--fs-xs); }
   .compact .label { font-size: var(--fs-xs); margin-top: 2px; }
-  .compact .qual { margin-top: 2px; font-size: 0.68rem; }
+  .compact .qual { margin-top: 2px; }
+  .qual::first-letter { text-transform: uppercase; }
 </style>

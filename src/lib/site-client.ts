@@ -17,21 +17,6 @@ export function initSite() {
   cleanup.forEach((fn) => fn());
   cleanup = [];
 
-  // Scroll reveal
-  const reveals = document.querySelectorAll<HTMLElement>('.reveal');
-  if (reduceMotion() || !('IntersectionObserver' in window)) {
-    reveals.forEach((el) => el.classList.add('is-visible'));
-  } else {
-    const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => {
-        if (e.isIntersecting) { e.target.classList.add('is-visible'); io.unobserve(e.target); }
-      }),
-      { rootMargin: '0px 0px -8% 0px', threshold: 0.05 },
-    );
-    reveals.forEach((el) => io.observe(el));
-    cleanup.push(() => io.disconnect());
-  }
-
   // Count-up numbers
   const counters = document.querySelectorAll<HTMLElement>('[data-countup]');
   const run = (el: HTMLElement) => {

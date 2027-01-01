@@ -9,7 +9,7 @@ if (!spec) throw new Error(`Unknown chart: ${id}`);
 const h = spec.height ?? 340;
 const fmt = (v: string | number) => (typeof v === 'number' ? v.toLocaleString('en-US', { maximumFractionDigits: 6 }) : v);
 ---
-<figure class="chart reveal" data-chart={id}>
+<figure class="chart" data-chart={id}>
   <figcaption class="head">
     <span class="title">{title}</span>
     <button type="button" class="toggle" aria-expanded="false" aria-controls={`tbl-${id}`}>
@@ -55,5 +55,5 @@ const fmt = (v: string | number) => (typeof v === 'number' ? v.toLocaleString('e
   .tbl thead th { position: sticky; top: 0; background: var(--surface-2); font-size: var(--fs-xs); color: var(--text-muted); }
   .tbl tbody th { font-weight: 500; }
   .foot { margin: var(--s3) 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
-  .src { font: var(--fs-xs) var(--font-mono); color: var(--text-faint); }
+  .src { overflow-wrap: anywhere; font: var(--fs-xs) var(--font-mono); color: var(--text-faint); }
 </style>

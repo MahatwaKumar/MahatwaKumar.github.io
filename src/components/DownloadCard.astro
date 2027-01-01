@@ -49,6 +49,8 @@ const size = (f: string) => {
   .txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
   .l { font-weight: 600; }
   .d { font-size: var(--fs-sm); color: var(--text-muted); }
-  .sz { font: var(--fs-xs) var(--font-mono); color: var(--text-faint); white-space: nowrap; }
+  .sz { font-size: var(--fs-xs); color: var(--text-faint); white-space: nowrap; }
+  .l, .d { overflow-wrap: anywhere; }
+  @media (max-width: 479px) { a { flex-wrap: wrap; } .txt { flex-basis: calc(100% - 60px); } .sz { flex: 1; } }
   :global(.dl) { color: var(--text-muted); flex: none; }
 </style>

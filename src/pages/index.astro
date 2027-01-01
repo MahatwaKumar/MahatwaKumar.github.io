@@ -1,14 +1,13 @@
 ---
-import { Picture } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import Icon from '../components/Icon.astro';
+import HeroStack from '../components/HeroStack.astro';
 import CoolingGame from '../components/CoolingGame.astro';
 import AboutMe from '../components/AboutMe.astro';
 import { site, filters, githubUrl } from '../lib/site';
 import { skills } from '../lib/resume';
 import { getProjects } from '../lib/projects';
-import lid from '../assets/projects/microchannel-package-lid/lid-close-up.png';
 
 const projects = await getProjects();
 const groups = [
@@ -38,30 +37,24 @@ const jsonLd = {
 ---
 <Base description={site.description} jsonLd={jsonLd}>
   <div data-pagefind-body>
+  <div class="track" id="hero-track">
   <section class="hero">
     <div class="container hero-grid">
       <div class="intro">
-        <p class="eyebrow">UCLA Mechanical Engineering · Class of 2028</p>
         <h1 data-pagefind-meta="title:Mahatwa Kumar · Home">
           I'm <span class="me">Mahatwa Kumar</span>, a mechanical engineering student at UCLA who designs and simulates liquid cooling for processors, memory and EV batteries.
         </h1>
+        <p class="aim">Class of 2028, looking for internships in thermal engineering and electronics cooling.</p>
         <div class="cta">
-          <a class="btn btn-primary" href="#projects">View projects <Icon name="arrow-right" /></a>
+          <a class="btn btn-primary" href="#projects">View projects</a>
           <a class="btn btn-teal" href="#play">Try the cooling game</a>
-          <a class="btn" href="/resume.pdf"><Icon name="file" /> Resume</a>
-          <a class="btn" href="#contact"><Icon name="mail" /> Contact</a>
+          <span class="links"><a href="/resume.pdf">Resume</a> <a href="#contact">Contact</a></span>
         </div>
       </div>
-      <div class="model">
-        <a class="model-img" href="/projects/microchannel-package-lid/" tabindex="-1" aria-hidden="true">
-          <Picture src={lid} alt="" formats={['avif', 'webp']} fallbackFormat="webp" widths={[480, 800, 1200]} sizes="(min-width: 960px) 540px, 92vw" loading="eager" fetchpriority="high" />
-        </a>
-        <p class="model-cap">
-          Close-up of <a href="/projects/microchannel-package-lid/">my microchannel processor lid</a>: 0.15 mm copper fins and gaps. Render, not a photo.
-        </p>
-      </div>
+      <HeroStack />
     </div>
   </section>
+  </div>
 
   <section class="section about" id="about" aria-labelledby="about-me">
     <div class="container">
@@ -74,7 +67,7 @@ const jsonLd = {
       <h2 id="glance-h" class="sr-only">At a glance</h2>
       <dl class="stats">
         {stats.map((s) => (
-          <div class="stat reveal">
+          <div class="stat">
             <dt>{s.label}</dt>
             <dd><span data-countup={s.value} data-decimals={s.decimals}>{s.value.toLocaleString('en-US', { minimumFractionDigits: s.decimals })}</span>{s.unit && <span class="u">{s.unit}</span>}</dd>
           </div>
@@ -87,7 +80,6 @@ const jsonLd = {
     <div class="container">
       <div class="section-head">
         <div>
-          <p class="eyebrow">Selected work</p>
           <h2 id="projects-h">Projects</h2>
         </div>
         <p class="muted small">Every result is labelled simulated, predicted or measured.</p>
@@ -115,7 +107,6 @@ const jsonLd = {
 
   <section class="section play" id="play" aria-labelledby="play-h" data-pagefind-ignore>
     <div class="container">
-      <p class="eyebrow">Try it yourself</p>
       <h2 id="play-h">Can you keep the battery cool?</h2>
       <CoolingGame />
     </div>
@@ -125,18 +116,14 @@ const jsonLd = {
     <div class="container">
       <div class="section-head">
         <div>
-          <p class="eyebrow">Toolbox</p>
           <h2 id="skills-h">Software & skills</h2>
         </div>
       </div>
-      <div class="skills">
+      <dl class="skill-rows">
         {skills.map((g) => (
-          <div class="sk card reveal">
-            <h3>{g.group}</h3>
-            <ul class="chiplist">{g.items.map((s) => <li class="chip">{s}</li>)}</ul>
-          </div>
+          <div><dt>{g.group}</dt><dd><ul class="plain-list">{g.items.map((s) => <li>{s}</li>)}</ul></dd></div>
         ))}
-      </div>
+      </dl>
     </div>
   </section>
 
@@ -152,9 +139,8 @@ const jsonLd = {
 
   <section class="section contact" id="contact" aria-labelledby="contact-h">
     <div class="container">
-      <div class="cbox card reveal on-navy">
+      <div class="cbox card on-navy">
         <div>
-          <p class="eyebrow">Contact</p>
           <h2 id="contact-h">Let's talk engineering</h2>
           <p class="muted">I'm interested in internships in thermal engineering, electronics cooling and battery thermal management. Email is the fastest way to reach me.</p>
         </div>
@@ -225,7 +211,7 @@ const jsonLd = {
 </script>
 
 <style>
-  .hero { padding-block: var(--s6) var(--s7); overflow: hidden; }
+  .hero { padding-block: var(--s6) var(--s7); }
   .hero-grid { display: grid; gap: var(--s5); align-items: center; }
   @media (min-width: 960px) { .hero-grid { grid-template-columns: 1.05fr 1fr; gap: var(--s6); } .hero { padding-block: var(--s8); } }
   h1 { font-size: clamp(1.7rem, 1.3rem + 1.6vw, 2.3rem); line-height: 1.25; margin-bottom: var(--s3); text-wrap: pretty; }
@@ -236,15 +222,15 @@ const jsonLd = {
   .guest-in { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: center; justify-content: space-between; }
   .guest h2 { font-size: var(--fs-xl); margin-bottom: var(--s1); }
   .guest p { margin: 0; }
-  .cta { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s5); }
-  .model { position: relative; }
-  .model::before {
-    content: ''; position: absolute; inset: 6% 2% 12%; z-index: -1; border-radius: 50%;
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--teal) 16%, transparent), transparent);
+  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); margin-top: var(--s5); }
+  .aim { color: var(--text-muted); max-width: 46ch; margin: 0; }
+  .links { display: inline-flex; gap: var(--s4); }
+  .links a { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--fs-sm); font-weight: 600; }
+  /* Large screens: the hero stays in place while scrolling takes the model apart */
+  @media (min-width: 960px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
+    .track { height: calc(100svh + 1100px); }
+    .track .hero { position: sticky; top: var(--header-h); min-height: calc(100svh - var(--header-h)); display: grid; align-content: center; padding-block: var(--s5); }
   }
-  .model-img { display: block; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: #fff; }
-  .model-img :global(img) { display: block; width: 100%; height: auto; }
-  .model-cap { font-size: var(--fs-sm); color: var(--text-muted); text-align: center; margin: var(--s3) 0 0; }
 
   .glance { border-block: 1px solid var(--border); background: var(--surface); }
   .stats { display: grid; grid-template-columns: repeat(2, 1fr); margin: 0; }
@@ -254,7 +240,7 @@ const jsonLd = {
   @media (min-width: 900px) { .stat:nth-child(odd) { border-left: 1px solid var(--border); } .stat:first-child { border-left: 0; } }
   @media (max-width: 899px) { .stat:nth-child(n + 3) { border-top: 1px solid var(--border); } }
   .stat dt { font-size: var(--fs-sm); color: var(--text-muted); line-height: 1.4; }
-  .stat dd { margin: 0; color: var(--heading); font: 600 clamp(1.6rem, 1.1rem + 2vw, 2.4rem)/1.1 var(--font-mono); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .stat dd { margin: 0; color: var(--heading); font: 600 clamp(1.6rem, 1.1rem + 2vw, 2.4rem)/1.1 var(--font-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .u { color: var(--teal); margin-left: 2px; }
 
   .small { font-size: var(--fs-sm); margin: 0; }
@@ -265,7 +251,7 @@ const jsonLd = {
   }
   .fchip:hover { color: var(--text); border-color: var(--accent); }
   .fchip[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
-  .fchip .n { font: 500 var(--fs-xs) var(--font-mono); opacity: 0.75; }
+  .fchip .n { font: 500 var(--fs-sm) var(--font-sans); opacity: 0.8; }
   .pgrid { display: grid; gap: var(--s5); grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
   .pgrid-small { grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: var(--s4); }
   .pgroup + .pgroup { margin-top: var(--s7); }
@@ -273,11 +259,6 @@ const jsonLd = {
   .gh { font-size: var(--fs-lg); margin-bottom: var(--s4); }
   .pgrid :global(.pcard[hidden]) { display: none; }
 
-  .skills { display: grid; gap: var(--s5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
-  .sk { padding: var(--s5); }
-  .sk h3 { font-size: var(--fs-base); margin-bottom: var(--s3); }
-  .chiplist { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-  .chiplist .chip { font-size: var(--fs-sm); padding: 4px 12px; color: var(--text); }
 
   .cbox { padding: var(--s6); display: grid; gap: var(--s5); align-items: center; background: var(--navy); border-color: var(--navy); }
   @media (min-width: 900px) { .cbox { grid-template-columns: 1.2fr 1fr; padding: var(--s7); } }
